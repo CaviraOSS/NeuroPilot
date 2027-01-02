@@ -14,10 +14,10 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type PointerEvent,
 } from 'react';
 import { useReducedMotion } from 'motion/react';
+import { ChapterScrubber, type ScrubberChapter } from './chapter-scrubber';
 import './scrubbable-video-reveal.css';
 
 export type ScrubbableSlide = {
@@ -78,11 +78,19 @@ export function ScrubbableVideoReveal({
   const reduced = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const railRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const safeSlides = useMemo(() => (slides.length ? slides : []), [slides]);
   const totalFrames = Math.max(1, safeSlides.length * framesPerSlide);
+  const chapters = useMemo<ScrubberChapter[]>(
+    () => safeSlides.map((slide, index) => ({
+      index,
+      turn: index,
+      title: `${index + 1}. ${slide.title}`,
+      start: index * framesPerSlide,
+    })),
+    [safeSlides, framesPerSlide],
+  );
 
   // Local fractional frame [0, totalFrames - 1]
   const [frame, setFrame] = useState<number>(() => Math.min(totalFrames - 1, Math.max(0, activeSlideIndex * framesPerSlide + Math.floor(framesPerSlide * 0.6))));
@@ -312,36 +320,6 @@ export function ScrubbableVideoReveal({
     }
   };
 
-  const onRailPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDragging(true);
-    scrubFromClientX(event.clientX, railRef.current);
-  };
-
-  const onRailPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!dragging) return;
-    scrubFromClientX(event.clientX, railRef.current);
-  };
-
-  const onRailKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      commitFrame(frame + (event.shiftKey ? framesPerSlide : 1));
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      commitFrame(frame - (event.shiftKey ? framesPerSlide : 1));
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      commitFrame(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      commitFrame(totalFrames - 1);
-    } else if (event.key === ' ') {
-      event.preventDefault();
-      onTogglePlaying();
-    }
-  };
-
   if (!safeSlides.length) return null;
 
   const currentSlideIdx = Math.min(safeSlides.length - 1, Math.floor(frame / framesPerSlide));
@@ -377,40 +355,19 @@ export function ScrubbableVideoReveal({
       </div>
 
       <div className="pg-svr-scrubber-bar">
-        <div
-          ref={railRef}
-          className="pg-svr-rail"
-          role="slider"
-          tabIndex={0}
-          aria-label="Scrub video overview frames"
-          aria-valuemin={1}
-          aria-valuemax={totalFrames}
-          aria-valuenow={frame + 1}
-          aria-valuetext={`Frame ${frame + 1} of ${totalFrames}, Slide ${currentSlideIdx + 1}: ${currentSlide.title}`}
-          onPointerDown={onRailPointerDown}
-          onPointerMove={onRailPointerMove}
-          onPointerUp={onStagePointerUp}
-          onPointerCancel={onStagePointerUp}
-          onKeyDown={onRailKeyDown}
-        >
-          <div className="pg-svr-track">
-            <div className="pg-svr-fill" style={{ width: `${progressPct}%` }} />
-          </div>
-          <div className="pg-svr-ticks" aria-hidden="true">
-            {safeSlides.map((s, idx) => {
-              const tickPos = safeSlides.length <= 1 ? 0 : (idx / (safeSlides.length - 1)) * 100;
-              return (
-                <span
-                  key={`${s.title}-${idx}`}
-                  className="pg-svr-tick"
-                  data-active={idx === currentSlideIdx}
-                  style={{ left: `${tickPos}%` }}
-                />
-              );
-            })}
-          </div>
-          <span className="pg-svr-thumb" style={{ left: `${progressPct}%` }} aria-hidden="true" />
-        </div>
+        <ChapterScrubber
+          className="pg-svr-timeline"
+          currentTime={frame}
+          duration={Math.max(1, totalFrames - 1)}
+          chapters={chapters}
+          activeChapterIndex={currentSlideIdx}
+          onSeek={value => commitFrame(value)}
+          formatTime={value => `frame ${Math.max(1, Math.round(value) + 1)}`}
+          ariaLabel="Scrub storyboard frames"
+          chaptersLabel="Storyboard chapters"
+          showChapterPills={false}
+          reducedMotion={!!reduced}
+        />
 
         <div className="pg-svr-controls">
           <div className="pg-svr-btn-row">

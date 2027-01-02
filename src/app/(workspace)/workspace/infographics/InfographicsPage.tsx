@@ -26,6 +26,8 @@ import {
 } from '../slides/visual-kit';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { AiImageGenerator, type AiImageStatus } from '@/components/pagelm/ai-image-generator';
+import { ImageLightbox } from '@/components/pagelm/image-lightbox';
+import { Compare as ImageCompare } from '../../_components/ui-kit/components/bencho/image-compare';
 
 
 
@@ -502,9 +504,45 @@ export default function InfographicsPage() {
   const [busy, setBusy] = useState(false);
   const [genStatus, setGenStatus] = useState<AiImageStatus>('idle');
   const [genPreviewUrl, setGenPreviewUrl] = useState<string | null>(null);
+  const [revisionCompare, setRevisionCompare] = useState<{
+    before: string;
+    after: string;
+    beforeTitle: string;
+    afterTitle: string;
+  } | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const lightboxBlobRef = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const liveSvgBlobUrl = useCallback((): string | null => {
+    if (!svgRef.current) return null;
+    try {
+      const xml = new XMLSerializer().serializeToString(svgRef.current);
+      return URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const openLightbox = useCallback(() => {
+    const url = liveSvgBlobUrl();
+    if (!url) return;
+    if (lightboxBlobRef.current) URL.revokeObjectURL(lightboxBlobRef.current);
+    lightboxBlobRef.current = url;
+    setLightboxUrl(url);
+    setLightboxOpen(true);
+  }, [liveSvgBlobUrl]);
+
+  const closeLightbox = useCallback(() => {
+    setLightboxOpen(false);
+    if (lightboxBlobRef.current) {
+      URL.revokeObjectURL(lightboxBlobRef.current);
+      lightboxBlobRef.current = null;
+    }
+  }, []);
 
   const setSafePreviewUrl = useCallback((nextUrl: string | null) => {
     if (previewUrlRef.current && previewUrlRef.current.startsWith('blob:')) {
@@ -519,6 +557,10 @@ export default function InfographicsPage() {
       genAbortRef.current?.abort();
       if (previewUrlRef.current && previewUrlRef.current.startsWith('blob:')) {
         URL.revokeObjectURL(previewUrlRef.current);
+      }
+      if (lightboxBlobRef.current) {
+        URL.revokeObjectURL(lightboxBlobRef.current);
+        lightboxBlobRef.current = null;
       }
     };
   }, []);
@@ -584,6 +626,8 @@ export default function InfographicsPage() {
         },
       );
       if (controller.signal.aborted) return;
+      const previousUrl = active ? liveSvgBlobUrl() : null;
+      const previousTitle = active?.title ?? '';
       setActive(res.infographic);
       setItems(prev => [res.infographic, ...prev.filter(i => i.id !== res.infographic.id)]);
       setSelected(
@@ -597,6 +641,12 @@ export default function InfographicsPage() {
       if (typeof res.svg === 'string' && res.svg.trim()) {
         const blobUrl = URL.createObjectURL(new Blob([res.svg], { type: 'image/svg+xml;charset=utf-8' }));
         setSafePreviewUrl(blobUrl);
+        setRevisionCompare(previousUrl ? {
+          before: previousUrl,
+          after: blobUrl,
+          beforeTitle: previousTitle || 'Original poster',
+          afterTitle: res.infographic.title,
+        } : null);
         setGenStatus('revealing');
       } else {
         setGenStatus('idle');
@@ -732,6 +782,9 @@ export default function InfographicsPage() {
       actions={
         active ? (
           <>
+            <button type="button" className="vs-btn" data-ig-preview="" onClick={openLightbox}>
+              Preview
+            </button>
             <button type="button" className="vs-btn" onClick={() => void exportFile('svg')}>
               Export .svg
             </button>
@@ -861,6 +914,32 @@ export default function InfographicsPage() {
             />
           </div>
         )}
+
+        {revisionCompare ? (
+          <Panel
+            title="Original vs generated revision"
+            subtitle={`Comparing "${revisionCompare.beforeTitle}" with "${revisionCompare.afterTitle}". Drag the divider or use arrow keys.`}
+            actions={
+              <button type="button" className="vs-btn vs-btn-sm" onClick={() => setRevisionCompare(null)}>
+                Dismiss
+              </button>
+            }
+          >
+            <div className="ig-compare">
+              <ImageCompare
+                before={
+                  <img src={revisionCompare.before} alt={`Original poster: ${revisionCompare.beforeTitle}`} />
+                }
+                after={
+                  <img src={revisionCompare.after} alt={`Generated revision: ${revisionCompare.afterTitle}`} />
+                }
+                tags={['Original', 'Generated']}
+                reducedMotion={reducedMotion}
+                ariaLabel="Compare original and generated infographic revision"
+              />
+            </div>
+          </Panel>
+        ) : null}
 
         {active ? (
           <>
@@ -1331,6 +1410,16 @@ export default function InfographicsPage() {
           </>
         ) : null}
       </div>
+      <ImageLightbox
+        open={lightboxOpen}
+        onClose={closeLightbox}
+        src={lightboxUrl}
+        alt={active ? `Infographic preview: ${active.title}` : 'Infographic preview'}
+        title={active?.title}
+        caption={active?.subtitle}
+        meta={active ? `${active.kind} · ${active.geometry.aspect}` : undefined}
+        reducedMotion={reducedMotion}
+      />
     </VisualStudioShell>
   );
 }

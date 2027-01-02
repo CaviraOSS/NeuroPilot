@@ -26,6 +26,8 @@ import {
 } from './visual-kit';
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { AiImageGenerator, type AiImageStatus } from '@/components/pagelm/ai-image-generator';
+import { ImageLightbox } from '@/components/pagelm/image-lightbox';
+import { FollowCursorLabel, FollowCursorLabelTarget } from '@/components/pagelm/follow-cursor-label';
 
 
 
@@ -241,12 +243,28 @@ export default function SlidesPage() {
       if (previewUrlRef.current && previewUrlRef.current.startsWith('blob:')) {
         URL.revokeObjectURL(previewUrlRef.current);
       }
+      if (previewBlobRef.current) {
+        URL.revokeObjectURL(previewBlobRef.current);
+        previewBlobRef.current = null;
+      }
     };
   }, []);
 
   // Presenter mode
   const [presenting, setPresenting] = useState(false);
   const [showPresenterNotes, setShowPresenterNotes] = useState(true);
+
+  // Slide preview lightbox
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewBlobRef = useRef<string | null>(null);
+  const closePreview = useCallback(() => {
+    setPreviewOpen(false);
+    if (previewBlobRef.current) {
+      URL.revokeObjectURL(previewBlobRef.current);
+      previewBlobRef.current = null;
+    }
+  }, []);
 
   const loadOverview = useCallback(async () => {
     try {
@@ -413,6 +431,17 @@ export default function SlidesPage() {
       setBusy(false);
     }
   };
+
+  const openSlidePreview = useCallback(() => {
+    if (!activeDeck || !currentSlide) return;
+    const themeSpec = SLIDE_THEMES[activeDeck.theme] ?? SLIDE_THEMES['amoled-noir'];
+    const svg = buildSlidePreviewSvg(currentSlide, activeDeck.title, themeSpec);
+    if (previewBlobRef.current) URL.revokeObjectURL(previewBlobRef.current);
+    const blobUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+    previewBlobRef.current = blobUrl;
+    setPreviewUrl(blobUrl);
+    setPreviewOpen(true);
+  }, [activeDeck, currentSlide]);
 
   const replaySlideReveal = useCallback(() => {
     if (!activeDeck || !currentSlide) return;
@@ -1003,23 +1032,30 @@ export default function SlidesPage() {
                   </button>
                 }
               >
-                <div className="sl-rail">
-                  {activeDeck.slides.map((s, idx) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className="sl-thumb"
-                      data-active={idx === selectedIdx}
-                      onClick={() => setSelectedIdx(idx)}
-                    >
-                      <div className="sl-thumb-top">
-                        <span>#{idx + 1}</span>
-                        <span>{s.layout}</span>
-                      </div>
-                      <div className="sl-thumb-title">{s.title || 'Untitled Slide'}</div>
-                    </button>
-                  ))}
-                </div>
+                <FollowCursorLabel>
+                  <div className="sl-rail">
+                    {activeDeck.slides.map((s, idx) => (
+                      <FollowCursorLabelTarget
+                        key={s.id}
+                        label={`Slide ${idx + 1} of ${activeDeck.slides.length} · ${s.layout}`}
+                        className="sl-thumb-target"
+                      >
+                        <button
+                          type="button"
+                          className="sl-thumb"
+                          data-active={idx === selectedIdx}
+                          onClick={() => setSelectedIdx(idx)}
+                        >
+                          <div className="sl-thumb-top">
+                            <span>#{idx + 1}</span>
+                            <span>{s.layout}</span>
+                          </div>
+                          <div className="sl-thumb-title">{s.title || 'Untitled Slide'}</div>
+                        </button>
+                      </FollowCursorLabelTarget>
+                    ))}
+                  </div>
+                </FollowCursorLabel>
                 <div className="vs-row" style={{ marginTop: 10, justifyContent: 'space-between' }}>
                   <button type="button" className="vs-btn vs-btn-sm" disabled={selectedIdx === 0} onClick={() => moveSlide(-1)} title="Move slide up">
                     ↑
@@ -1050,13 +1086,24 @@ export default function SlidesPage() {
               {/* 2. Live 16:9 WYSIWYG Stage */}
               <div className="vs-col">
                 <div className="vs-row" style={{ justifyContent: 'space-between' }}>
-                  <input
-                    className="vs-input"
-                    style={{ maxWidth: 420, fontWeight: 700 }}
-                    value={activeDeck.title}
-                    onChange={e => updateDeckDraft(d => ({ ...d, title: e.target.value }))}
-                    aria-label="Deck title"
-                  />
+                  <div className="vs-row" style={{ flex: '1 1 320px' }}>
+                    <input
+                      className="vs-input"
+                      style={{ maxWidth: 420, fontWeight: 700 }}
+                      value={activeDeck.title}
+                      onChange={e => updateDeckDraft(d => ({ ...d, title: e.target.value }))}
+                      aria-label="Deck title"
+                    />
+                    <button
+                      type="button"
+                      className="vs-btn vs-btn-sm"
+                      data-slide-preview=""
+                      onClick={openSlidePreview}
+                      title="Open the current slide in the image lightbox"
+                    >
+                      Preview
+                    </button>
+                  </div>
                   <div className="vs-row">
                     <span className="vs-label">Theme:</span>
                     {Object.values(SLIDE_THEMES).map(t => (
@@ -1382,6 +1429,17 @@ export default function SlidesPage() {
           ) : null}
         </div>
       ) : null}
+
+      <ImageLightbox
+        open={previewOpen}
+        onClose={closePreview}
+        src={previewUrl}
+        alt={currentSlide ? `${activeDeck?.title ?? 'Deck'} — ${currentSlide.title}` : 'Slide preview'}
+        title={currentSlide ? `Slide ${selectedIdx + 1} · ${currentSlide.title}` : 'Slide preview'}
+        caption={currentSlide?.takeaway || currentSlide?.subtitle || ''}
+        meta={activeDeck ? `${activeDeck.slides.length} slides · ${activeDeck.theme}` : undefined}
+        reducedMotion={reducedMotion}
+      />
     </VisualStudioShell>
   );
 }

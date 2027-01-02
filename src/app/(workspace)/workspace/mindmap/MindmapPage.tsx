@@ -9,6 +9,7 @@ import dynamic from 'next/dynamic';
 import { EmptyState, LoadingState } from '../../_components/PracticeState';
 import { AiButton } from '@/components/pagelm/ai-button';
 import { Notice, Panel, Toolbar } from '@/components/pagelm/page-kit';
+import { NetworkGraph, type NetworkEdge, type NetworkNode } from '@/components/pagelm/network-graph';
 
 const MarkmapView = dynamic(() => import('./MarkmapView'), { ssr: false });
 
@@ -29,6 +30,7 @@ export type MindmapModel = {
   setTopic: (value: string) => void;
   generate: (scope?: SourceScope) => void;
   select: (index: number) => void;
+  updateBranch: (index: number, patch: { title?: string; description?: string }) => void;
   copy: () => void;
   download: () => void;
 };
@@ -66,8 +68,38 @@ export default function MindmapPage({ model }: { model: MindmapModel }) {
     model.select(nextIndex);
   }, [futureIdx, index, model]);
 
-  const wide = total - (total <= 3 ? 0 : [0, 4, 2][total % 3]);
   const current = map?.branches[index];
+
+  const graphNodes: NetworkNode[] = map
+    ? [
+        { id: 'root', label: map.topic, kind: 'root' },
+        ...map.branches.flatMap((branch, branchIndex) => {
+          const excerpt = branch.description.trim().replace(/\s+/g, ' ');
+          const leafLabel = excerpt.length > 38 ? `${excerpt.slice(0, 37).trimEnd()}…` : excerpt;
+          return [
+            { id: `branch-${branchIndex}`, label: branch.title, kind: 'branch' as const },
+            ...(leafLabel
+              ? [{ id: `leaf-${branchIndex}`, label: leafLabel, detail: branch.description, kind: 'leaf' as const }]
+              : []),
+          ];
+        }),
+      ]
+    : [];
+  const graphEdges: NetworkEdge[] = map
+    ? map.branches.flatMap((_, branchIndex) => [
+        { id: `edge-root-${branchIndex}`, from: 'root', to: `branch-${branchIndex}` },
+        ...(map.branches[branchIndex].description.trim()
+          ? [{ id: `edge-leaf-${branchIndex}`, from: `branch-${branchIndex}`, to: `leaf-${branchIndex}` }]
+          : []),
+      ])
+    : [];
+  const focusNodeId = map && current ? (current.description.trim() ? `leaf-${index}` : `branch-${index}`) : null;
+  const focusOnNode = (id: string) => {
+    const match = /^(?:branch|leaf)-(\d+)$/.exec(id);
+    if (!match) return;
+    const next = Number(match[1]);
+    if (Number.isFinite(next) && map?.branches[next]) selectBranch(next);
+  };
 
   return (
     <ToolPage
@@ -128,32 +160,43 @@ export default function MindmapPage({ model }: { model: MindmapModel }) {
         <LoadingState label="Mapping concepts…" rows={4} />
       ) : map ? (
         <>
-          <section className="mm-map" aria-label="Mind map branches">
-            <div className="mm-center">
-              <span>{map.topic}</span>
-              <small>{map.summary}</small>
-            </div>
-            {map.branches.map((branch, branchIndex) => (
-              <button
-                type="button"
-                className={`mm-node${branchIndex === index ? ' is-selected' : ''}${branchIndex >= wide ? ' is-wide' : ''}`}
-                data-map={branchIndex}
-                key={branchIndex}
-                aria-pressed={branchIndex === index}
-                onClick={() => selectBranch(branchIndex)}
-              >
-                <strong>{branch.title}</strong>
-                <small>{branch.description}</small>
-              </button>
-            ))}
-          </section>
+          <Panel title="Concept network" note="Focus a node to step through connected ideas. Edits below update the real branch content.">
+            <NetworkGraph
+              nodes={graphNodes}
+              edges={graphEdges}
+              focusId={focusNodeId}
+              onFocus={focusOnNode}
+              ariaLabel={`Concept network for ${map.topic}`}
+            />
+          </Panel>
 
-          <Panel>
+          <Panel title="Edit focused branch" note="Changes stay in this map and flow into copy and export.">
             <div className={`mm-detail ${model.moved}`}>
-              <div className="mm-detail__copy" aria-live="polite">
+              <div className="mm-detail__copy">
                 <span className="mm-progress">Branch {Math.min(total, Math.max(1, index + 1))} of {total}</span>
-                <strong>{current?.title || map.topic}</strong>
-                <p>{current?.description || map.summary}</p>
+                <label className="mm-edit-field">
+                  <span>Branch title</span>
+                  <input
+                    className="pl-input"
+                    aria-label="Branch title"
+                    data-mm-edit-title=""
+                    value={current?.title ?? ''}
+                    disabled={!current}
+                    onChange={event => model.updateBranch(index, { title: event.target.value })}
+                  />
+                </label>
+                <label className="mm-edit-field">
+                  <span>Description</span>
+                  <textarea
+                    className="pl-input"
+                    aria-label="Branch description"
+                    data-mm-edit-description=""
+                    rows={3}
+                    value={current?.description ?? ''}
+                    disabled={!current}
+                    onChange={event => model.updateBranch(index, { description: event.target.value })}
+                  />
+                </label>
               </div>
               <Toolbar>
                 <button className="pl-btn" type="button" disabled={index <= 0} onClick={() => selectBranch(index - 1)}>Previous</button>
@@ -196,8 +239,11 @@ export default function MindmapPage({ model }: { model: MindmapModel }) {
         .mm-detail { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
         .mm-detail__copy { display: grid; gap: 3px; flex: 1 1 260px; min-width: 0; }
         .mm-progress { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--pl-accent) 70%, #d4d4d8); }
-        .mm-detail__copy strong { font-size: 15px; font-weight: 600; color: #f5f5f5; }
-        .mm-detail__copy p { margin: 0; font-size: 13px; line-height: 1.55; color: #b5b5b5; }
+        .mm-detail { align-items: flex-start; }
+        .mm-detail__copy { display: grid; gap: 7px; flex: 1 1 320px; }
+        .mm-edit-field { display: grid; gap: 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #858585; }
+        .mm-edit-field .pl-input { width: 100%; background: #050506; border: 1px solid #252525; border-radius: 9px; color: #f5f5f5; font: inherit; font-size: 13px; line-height: 1.45; padding: 8px 10px; text-transform: none; letter-spacing: 0; resize: vertical; }
+        .mm-edit-field .pl-input:focus { outline: none; border-color: color-mix(in srgb, var(--pl-accent) 58%, #2a2a2a); }
         @media (max-width: 640px) { .mm-node.is-wide { grid-column: span 1; } }
       `}</style>
     </ToolPage>

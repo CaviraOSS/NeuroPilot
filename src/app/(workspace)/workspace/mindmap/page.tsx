@@ -65,6 +65,18 @@ function MindmapTool() {
     select: index => {
       if (model.map?.branches[index]) mindmap.update({ index, moved: index === model.index ? '' : 'is-next' });
     },
+    updateBranch: (index, patch) => {
+      const current = mindmap.read();
+      if (!current.map?.branches[index]) return;
+      mindmap.update({
+        map: {
+          ...current.map,
+          branches: current.map.branches.map((branch, branchIndex) =>
+            branchIndex === index ? { ...branch, ...patch } : branch,
+          ),
+        },
+      });
+    },
     copy: () => {
       if (!model.map) return;
       if (!navigator.clipboard?.writeText) { toast('Clipboard is unavailable in this browser.'); return; }

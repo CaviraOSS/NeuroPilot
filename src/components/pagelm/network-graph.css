@@ -1,0 +1,117 @@
+/* NetworkGraph — AMOLED neutral graph with cool accent on the focused node. */
+.pg-ng {
+  border: 1px solid #1c1c1f;
+  border-radius: 14px;
+  background: #050506;
+  overflow: hidden;
+}
+
+.pg-ng__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-bottom: 1px solid #1c1c1f;
+}
+
+.pg-ng__hint {
+  font-size: 11.5px;
+  color: #858585;
+}
+
+.pg-ng__zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #b5b5b5;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-ng__zoom button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #252525;
+  background: #080809;
+  color: #f5f5f5;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.pg-ng__zoom button:hover:not(:disabled) {
+  border-color: #3a3a3a;
+  background: #101012;
+}
+
+.pg-ng__zoom button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pg-ng__stage {
+  position: relative;
+  height: clamp(300px, 46vw, 520px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.pg-ng__stage[data-dragging='true'] {
+  cursor: grabbing;
+}
+
+.pg-ng__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pg-ng__edge {
+  stroke: color-mix(in srgb, var(--lm-ember, #7dd3fc) 45%, #8a8a92);
+}
+
+.pg-ng__plate {
+  fill: #111113;
+  stroke: #2a2a2e;
+  stroke-width: 1.2;
+  transition: fill 0.16s, stroke 0.16s;
+}
+
+.pg-ng__plate[data-kind='root'] {
+  fill: #151517;
+}
+
+.pg-ng__plate[data-focused] {
+  fill: color-mix(in srgb, var(--lm-ember, #7dd3fc) 14%, #101013);
+  stroke: var(--lm-ember, #7dd3fc);
+  stroke-width: 1.6;
+}
+
+.pg-ng__node:hover .pg-ng__plate {
+  stroke: #3f3f46;
+}
+
+.pg-ng__label {
+  fill: #d6d6da;
+  font-family: var(--lm-font, ui-sans-serif, system-ui, sans-serif);
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.pg-ng__label[data-root] {
+  fill: #f5f5f5;
+  font-weight: 650;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-ng__plate {
+    transition: none;
+  }
+}

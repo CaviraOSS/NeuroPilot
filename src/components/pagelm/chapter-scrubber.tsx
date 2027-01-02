@@ -40,10 +40,13 @@ export type ChapterScrubberProps = {
   reducedMotion?: boolean;
   showChapterPills?: boolean;
   ariaLabel?: string;
+  /** Optional readout formatter; defaults to m:ss clock labels. */
+  formatTime?: (value: number) => string;
+  chaptersLabel?: string;
   className?: string;
 };
 
-function formatClock(seconds: number) {
+function defaultClock(seconds: number) {
   const total = Number.isFinite(seconds) ? Math.floor(Math.max(0, seconds)) : 0;
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -70,8 +73,11 @@ export function ChapterScrubber({
   reducedMotion = false,
   showChapterPills = true,
   ariaLabel = 'Chapter timeline scrubber',
+  formatTime,
+  chaptersLabel = 'Episode chapters',
   className,
 }: ChapterScrubberProps) {
+  const formatClock = formatTime ?? defaultClock;
   const rulerRef = useRef<HTMLDivElement>(null);
   const [rulerWidth, setRulerWidth] = useState(320);
   const [pointerX, setPointerX] = useState<number | null>(null);
@@ -341,7 +347,7 @@ export function ChapterScrubber({
       </div>
 
       {showChapterPills && duration > 0 && chapters.length > 0 && (
-        <div className="pg-cs__chapters" role="group" aria-label="Episode chapters">
+        <div className="pg-cs__chapters" role="group" aria-label={chaptersLabel}>
           {chapters.map((chapter, idx) => (
             <button
               key={`${chapter.turn}-${idx}`}

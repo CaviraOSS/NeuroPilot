@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AiButton } from '@/components/pagelm/ai-button';
 import { CanvasToolbar } from '@/components/pagelm/canvas-toolbar';
+import { ElasticLine, type ElasticGuide } from '@/components/pagelm/elastic-line';
 import type {
   StickyColor,
   WhiteboardEquation,
@@ -79,6 +80,60 @@ function cloneSnap(b: BoardSnapshot): BoardSnapshot {
   });
 }
 
+
+type SnapRect = { id: string; x: number; y: number; w: number; h: number };
+
+function alignmentSnap(moving: SnapRect, others: SnapRect[], threshold: number) {
+  let x = moving.x;
+  let y = moving.y;
+  const guides: { orientation: 'vertical' | 'horizontal'; pos: number; start: number; end: number; key: string }[] = [];
+  const movingX = [moving.x, moving.x + moving.w / 2, moving.x + moving.w];
+  const movingY = [moving.y, moving.y + moving.h / 2, moving.y + moving.h];
+  let bestX: { delta: number; guide: number; other: SnapRect } | null = null;
+  let bestY: { delta: number; guide: number; other: SnapRect } | null = null;
+  for (const other of others) {
+    const otherX = [other.x, other.x + other.w / 2, other.x + other.w];
+    for (const ox of otherX) {
+      for (let i = 0; i < movingX.length; i += 1) {
+        const delta = ox - movingX[i];
+        if (Math.abs(delta) <= threshold && (!bestX || Math.abs(delta) < Math.abs(bestX.delta))) {
+          bestX = { delta, guide: ox, other };
+        }
+      }
+    }
+    const otherY = [other.y, other.y + other.h / 2, other.y + other.h];
+    for (const oy of otherY) {
+      for (let i = 0; i < movingY.length; i += 1) {
+        const delta = oy - movingY[i];
+        if (Math.abs(delta) <= threshold && (!bestY || Math.abs(delta) < Math.abs(bestY.delta))) {
+          bestY = { delta, guide: oy, other };
+        }
+      }
+    }
+  }
+  if (bestX) {
+    x = Math.round(moving.x + bestX.delta);
+    guides.push({
+      orientation: 'vertical',
+      pos: bestX.guide,
+      start: Math.min(y, bestX.other.y),
+      end: Math.max(y + moving.h, bestX.other.y + bestX.other.h),
+      key: `v-${bestX.guide}-${bestX.other.id}`,
+    });
+  }
+  if (bestY) {
+    y = Math.round(moving.y + bestY.delta);
+    guides.push({
+      orientation: 'horizontal',
+      pos: bestY.guide,
+      start: Math.min(x, bestY.other.x),
+      end: Math.max(x + moving.w, bestY.other.x + bestY.other.w),
+      key: `h-${bestY.guide}-${bestY.other.id}`,
+    });
+  }
+  return { x, y, guides };
+}
+
 export default function WhiteboardPage() {
   const queryId = useQueryId('id');
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -101,6 +156,7 @@ export default function WhiteboardPage() {
   const [penWidth, setPenWidth] = useState(3);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [marquee, setMarquee] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const [snapGuides, setSnapGuides] = useState<ElasticGuide[]>([]);
 
   // Active pointer gestures
   const activeStrokeRef = useRef<WhiteboardStroke | null>(null);
@@ -637,8 +693,38 @@ export default function WhiteboardPage() {
       if (!drag || !board) return;
       const dx = (ev.clientX - drag.startX) / board.viewport.zoom;
       const dy = (ev.clientY - drag.startY) / board.viewport.zoom;
-      const nx = Math.round(drag.origX + dx);
-      const ny = Math.round(drag.origY + dy);
+      let nx = Math.round(drag.origX + dx);
+      let ny = Math.round(drag.origY + dy);
+      const rects: SnapRect[] = [
+        ...board.stickies.map(s => ({ id: s.id, x: s.x, y: s.y, w: s.w, h: s.h })),
+        ...board.equations.map(q => ({ id: q.id, x: q.x, y: q.y, w: q.w, h: q.h })),
+        ...board.images.map(i => ({ id: i.id, x: i.x, y: i.y, w: i.w, h: i.h })),
+        ...board.solutions.map(s => ({ id: s.id, x: s.x, y: s.y, w: s.w, h: s.h })),
+      ];
+      const movingRect = rects.find(r => r.id === drag.id);
+      if (movingRect) {
+        const snapped = alignmentSnap(
+          { ...movingRect, x: nx, y: ny },
+          rects.filter(r => r.id !== drag.id),
+          7 / board.viewport.zoom,
+        );
+        nx = snapped.x;
+        ny = snapped.y;
+        const panX = board.viewport.panX;
+        const panY = board.viewport.panY;
+        const zoom = board.viewport.zoom;
+        setSnapGuides(
+          snapped.guides.map(g => ({
+            id: g.key,
+            orientation: g.orientation,
+            position: g.orientation === 'vertical' ? g.pos * zoom + panX : g.pos * zoom + panY,
+            start: g.orientation === 'vertical' ? g.start * zoom + panY : g.start * zoom + panX,
+            end: g.orientation === 'vertical' ? g.end * zoom + panY : g.end * zoom + panX,
+          })),
+        );
+      } else {
+        setSnapGuides([]);
+      }
       setBoard(curr => {
         if (!curr) return curr;
         if (drag.kind === 'sticky') return { ...curr, stickies: curr.stickies.map(s => (s.id === drag.id ? { ...s, x: nx, y: ny } : s)) };
@@ -649,6 +735,7 @@ export default function WhiteboardPage() {
     };
     const onUp = () => {
       cardDragRef.current = null;
+      setSnapGuides([]);
       setDirty(true);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -1070,6 +1157,13 @@ export default function WhiteboardPage() {
                 })}
               </g>
             </svg>
+
+            {/* Alignment snap guides — Bencho-style elastic line on real snapped coordinates */}
+            <div className="wb-guides" aria-hidden="true">
+              {snapGuides.map(g => (
+                <ElasticLine key={g.id} guide={g} />
+              ))}
+            </div>
 
             {/* 3. World-Transformed Interactive Cards Layer */}
             <div

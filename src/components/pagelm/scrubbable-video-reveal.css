@@ -262,3 +262,6 @@
     font-size: 10px;
   }
 }
+
+.pg-svr-timeline{margin-bottom:4px;}
+.pg-svr-timeline .pg-cs__time{min-width:56px;}
