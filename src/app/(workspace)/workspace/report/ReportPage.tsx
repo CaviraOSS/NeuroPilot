@@ -4,11 +4,10 @@ import SourcePicker from '../../_components/SourcePicker';
 import { useSourceScope } from '../../_components/useSourceScope';
 import type { report_document, report_input_type, report_summary } from '../../../../modules/study/report';
 import { Icon } from '../../_components/Icon';
-import { StudyGlyph } from '../_studio/tool-glyphs';
 import ToolPage from '../../_components/ToolPage';
 import { createStudioArtifacts, exportStudioText, SavedArtifacts, studioDate, useTopicPrefill, type StudioWorkspace } from './studio-artifacts';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { GenStatus } from '../_studio/gen-status';
+import { Field, Notice, Panel, Split } from '@/components/pagelm/page-kit';
 
 const kinds = {
   briefing: 'Briefing',
@@ -99,52 +98,30 @@ export default function ReportPage(workspace: StudioWorkspace) {
   );
 
   return (
-    <div className="rep-amoled-root" style={{ minHeight: '100%', background: '#000000' }}>
-      <style>{`
-        .rep-amoled-root .studio-form,
-        .rep-amoled-root .report-sheet,
-        .rep-amoled-root .report-empty {
-          background: #080809 !important;
-          border: 1px solid #222225 !important;
-          border-radius: 14px !important;
-        }
-        .rep-amoled-root .studio-form input,
-        .rep-amoled-root .studio-form select {
-          background: #050506 !important;
-          border: 1px solid #242428 !important;
-          color: #f5f5f5 !important;
-          border-radius: 10px !important;
-        }
-        .rep-amoled-root .action.secondary {
-          background: #101012 !important;
-          border: 1px solid #252529 !important;
-          color: #ececf0 !important;
-        }
-      `}</style>
     <ToolPage back={() => navigate('practice')} title="Report" description="Turn a topic into a structured briefing, study guide, FAQ or timeline" actions={actions}>
-      <div className="report-studio react-study-tool">
-        <SourcePicker compact {...picker} disabled={!!operation} />
-        <form id="studioReportForm" className="live-card-form studio-form" onSubmit={event => { event.preventDefault(); void state.generate(scope); }}>
-          <label>Topic<input name="topic" maxLength={4000} value={topic} placeholder="e.g. Chemical bonding" required disabled={!ready || !!operation} onChange={event => state.setTopic(event.target.value)} /></label>
-          <label>Format<select name="kind" value={choice} disabled={!ready || !!operation} onChange={event => state.setChoice(event.target.value as Kind)}>
-            {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select></label>
-          <AiButton variant="solid" loadingLabel={['Researching topic', 'Writing report']} doneLabel="Report ready" disabled={!ready || !!operation || !topic.trim()} onClick={() => state.generate(scope)}>Generate report</AiButton>
-          {busy && <GenStatus label="Writing report" />}
-          <small>Reports read your goals, preferences and weak topics when personalisation is enabled.</small>
-        </form>
-        {busy && <p role="status">Researching and writing your report…</p>}
-        {error && <p role="alert">{error}</p>}
-        {current ? <ReportSheet key={current.id} report={current.content} topic={current.topic} kind={current.choice} /> : busy ? (
-          <div className="report-sheet report-pending" aria-hidden="true">{Array.from({ length: 9 }, (_, index) => <i key={index} />)}</div>
-        ) : (
-          <div className="report-empty"><StudyGlyph route="report" accent="#e6be8a" /><div><h2>Your next study document</h2><p>Choose a topic and a format. The report uses your learning profile and LongMemory when personalisation is on.</p></div></div>
+      <Split className="pl-split--workbench report-studio react-study-tool">
+        <Panel title="Report brief">
+          <SourcePicker compact {...picker} disabled={!!operation} />
+          <form id="studioReportForm" className="pl-workbench-stack" onSubmit={event => { event.preventDefault(); void state.generate(scope); }}>
+            <Field label="Topic"><input name="topic" maxLength={4000} value={topic} placeholder="e.g. Chemical bonding" required disabled={!ready || !!operation} onChange={event => state.setTopic(event.target.value)} /></Field>
+            <Field label="Format"><select name="kind" value={choice} disabled={!ready || !!operation} onChange={event => state.setChoice(event.target.value as Kind)}>
+              {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></Field>
+            <div><AiButton variant="solid" cancellable={false} loadingLabel="Writing report" doneLabel="Report ready" disabled={!ready || !!operation || !topic.trim()} onClick={() => state.generate(scope)}>Generate report</AiButton></div>
+            <small className="pl-hint">Reports use your learning profile when personalisation is enabled.</small>
+          </form>
+          {busy && <p className="pl-hint" role="status">Writing your report…</p>}
+          {error && <Notice tone="error">{error}</Notice>}
+        </Panel>
+        {current ? <ReportSheet key={current.id} report={current.content} topic={current.topic} kind={current.choice} /> : (
+          <Panel title="Report preview"><p className="pl-hint">The report will appear here. Once it’s ready, you can print it or export Markdown.</p></Panel>
         )}
+      </Split>
+      <div className="react-study-tool">
         <SavedArtifacts heading="Saved reports" label="Reports" rows={state.rows} loading={state.loading} error={state.listError}
           active={current?.id} operation={operation} describe={row => `${kindLabel(row.kind)} · ${row.topic} · ${studioDate(row.created)}`}
           open={state.open} remove={state.remove} refresh={state.refresh} />
       </div>
     </ToolPage>
-    </div>
   );
 }

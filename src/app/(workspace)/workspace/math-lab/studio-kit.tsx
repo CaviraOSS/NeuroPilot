@@ -20,7 +20,8 @@ const CSS = `
 .ssl-grid{display:grid;gap:20px;}
 .ssl-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));}
 .ssl-grid-3{grid-template-columns:repeat(3,minmax(0,1fr));}
-.ssl-grid-main{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start;}
+.ssl-grid-main{grid-template-columns:minmax(245px,.8fr) minmax(0,1.2fr);align-items:start;gap:clamp(16px,3vw,34px);}
+.ssl-grid-main>.ssl-col{gap:18px;}
 .ssl-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .ssl-col{display:flex;flex-direction:column;gap:10px;min-width:0;}
 .ssl-field{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1;}
@@ -35,8 +36,8 @@ const CSS = `
 .ssl-btn:hover:not(:disabled){border-color:#363636;background:#080809;}
 .ssl-btn:active:not(:disabled){transform:scale(.985);}
 .ssl-btn:disabled{opacity:.45;cursor:not-allowed;}
-.ssl-btn-primary{background:var(--ssl-accent);border-color:transparent;color:#060606;font-weight:650;}
-.ssl-btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--ssl-accent) 86%,#ffffff);border-color:transparent;color:#060606;}
+.ssl-btn-primary{background:#f5f5f5;border-color:transparent;color:#060606;font-weight:650;}
+.ssl-btn-primary:hover:not(:disabled){background:#dedede;border-color:transparent;color:#060606;}
 .ssl-btn-accent{background:#080809;border-color:#363636;color:#f5f5f5;}
 .ssl-btn-danger{color:#d99a8f;border-color:#3a2727;}
 .ssl-btn-danger:hover:not(:disabled){background:#120a0a;border-color:#4f3333;}
@@ -44,7 +45,7 @@ const CSS = `
 .ssl-tabs{display:flex;gap:2px;flex-wrap:wrap;padding:3px;background:#050506;border:1px solid #252525;border-radius:10px;width:fit-content;max-width:100%;}
 .ssl-tab{appearance:none;border:0;background:transparent;color:#858585;font:inherit;font-size:12px;font-weight:500;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:background-color .14s ease,color .14s ease;}
 .ssl-tab:hover{color:#f5f5f5;}
-.ssl-tab[aria-selected="true"]{background:var(--ssl-accent);color:#060606;font-weight:650;}
+.ssl-tab[aria-selected="true"]{background:#1c1d24;color:#e0e5ff;font-weight:650;}
 .ssl-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid #252525;background:transparent;color:#b5b5b5;font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;line-height:1.2;transition:border-color .14s ease,color .14s ease;}
 .ssl-chip:hover{border-color:#363636;color:#f5f5f5;}
 .ssl-chip[data-active="true"]{border-color:color-mix(in srgb,var(--ssl-accent) 55%,#252525);background:color-mix(in srgb,var(--ssl-accent) 14%,transparent);color:var(--ssl-accent);}
@@ -67,8 +68,8 @@ const CSS = `
 .ssl-kv{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:5px 12px;font-size:12px;}
 .ssl-kv dt{color:#858585;font-weight:500;}
 .ssl-kv dd{margin:0;color:#e8e8ee;min-width:0;overflow-wrap:anywhere;}
-.ssl-stat{padding:0 0 0 12px;border-left:2px solid color-mix(in srgb,var(--ssl-accent) 45%,#252525);background:transparent;}
-.ssl-stat b{display:block;font-size:20px;font-weight:600;letter-spacing:-0.025em;color:var(--ssl-accent);line-height:1.1;font-variant-numeric:tabular-nums;}
+.ssl-stat{padding:0 0 0 12px;border-left:1px solid #363636;background:transparent;}
+.ssl-stat b{display:block;font-size:20px;font-weight:600;letter-spacing:-0.025em;color:#f5f5f5;line-height:1.1;font-variant-numeric:tabular-nums;}
 .ssl-stat span{display:block;margin-top:3px;font-size:11px;color:#858585;font-weight:500;}
 .ssl-pre{margin:0;padding:11px 12px;border-radius:9px;background:#050506;border:1px solid #252525;color:#e4e4e8;font-family:var(--lm-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:1.6;overflow:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;}
 .ssl-step{padding:10px 0 10px 14px;border-left:2px solid color-mix(in srgb,var(--ssl-accent) 45%,#252525);background:transparent;}
@@ -98,17 +99,6 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.ssl-btn,.ssl-list-item,.ssl-progress>span{transition:none;}}
 `;
 
-export type AccentName = 'blue' | 'violet' | 'emerald' | 'amber' | 'cyan' | 'rose';
-
-export const ACCENTS: Record<AccentName, string> = {
-  blue: '#60a5fa',
-  violet: '#a78bfa',
-  emerald: '#34d399',
-  amber: '#fbbf24',
-  cyan: '#22d3ee',
-  rose: '#fb7185',
-};
-
 export function StudioStyles() {
   return <style>{CSS}</style>;
 }
@@ -118,20 +108,18 @@ export function StudioShell({
   title,
   subtitle,
   actions,
-  accent = 'blue',
   children,
 }: {
   kicker: string;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
-  accent?: AccentName;
   children: ReactNode;
 }) {
   return (
-    <PageFrame accent={ACCENTS[accent] ?? ACCENTS.blue} className="ssl-page">
+    <PageFrame accent="#b5bfff" className="ssl-page">
       <StudioStyles />
-      {kicker ? <span className="pl-back">{kicker}</span> : null}
+      {kicker ? <span className="pl-back">{kicker.replace('New Studio Suite · ', '')}</span> : null}
       <PageHeader title={title} lede={subtitle} actions={actions} />
       {children}
     </PageFrame>

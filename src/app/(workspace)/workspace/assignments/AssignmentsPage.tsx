@@ -5,7 +5,6 @@ import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, ScopePicker, StudioShell, apiFetch, formatDate, jsonBody, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { GenStatus } from '../_studio/gen-status';
 
 type SourceRef = { sourceId: string; filename: string; revision: number; page: number | null; excerpt: string };
 type AssignmentQuestion = {
@@ -80,8 +79,8 @@ export default function AssignmentsPage() {
   const generate = async () => {
     setError('');
     const count = Number(questionCount);
-    if (!Number.isInteger(count) || count < 2 || count > 25) { setError('Question count must be between 2 and 25.'); return; }
-    if (!scope.notebookId && !scope.sourceIds.length && !topic.trim()) { setError('Select a notebook/source or enter a topic.'); return; }
+    if (!Number.isInteger(count) || count < 2 || count > 25) { setError('Question count must be between 2 and 25.'); return false; }
+    if (!scope.notebookId && !scope.sourceIds.length && !topic.trim()) { setError('Select a notebook/source or enter a topic.'); return false; }
     setBusy(true);
     try {
       const data = await apiFetch<{ assignment: Assignment }>('/api/v1/studios/assignments', jsonBody({
@@ -99,6 +98,7 @@ export default function AssignmentsPage() {
       await load_list();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not generate assignment');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -121,7 +121,6 @@ export default function AssignmentsPage() {
       kicker="New Studio Suite · Curriculum"
       title="Assignment Studio"
       subtitle="Build printable worksheets, structured problem sets and marking schemes grounded in your notebook sources, with page-level provenance and exportable print-ready HTML and Markdown."
-      accent="amber"
       actions={active ? <><a className="ssl-btn ssl-btn-primary" href={`${base}&format=html&scheme=${showScheme ? '1' : '0'}`} target="_blank" rel="noopener noreferrer">Open print view</a><a className="ssl-btn" href={`${base}&format=md`} download>Download Markdown</a></> : undefined}
     >
       <div className="ssl-grid ssl-grid-main">
@@ -159,8 +158,7 @@ export default function AssignmentsPage() {
                 <input className="ssl-input" value={instructions} maxLength={1200} placeholder="Answer all questions. Show working where marks are indicated." disabled={busy} onChange={event => setInstructions(event.target.value)} />
               </Field>
               <div className="ssl-row" style={{ justifyContent: 'flex-end' }}>
-                <AiButton variant="solid" loadingLabel={['Grounding sources', 'Building assignment']} doneLabel="Ready" disabled={busy} onClick={() => generate()}>Generate assignment</AiButton>
-                {busy && <GenStatus label="Building assignment" />}
+                <AiButton variant="solid" cancellable={false} loadingLabel="Building assignment" doneLabel="Ready" disabled={busy} onClick={() => generate()}>Generate assignment</AiButton>
               </div>
               <ErrorNote message={error} />
               <InfoNote>

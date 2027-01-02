@@ -76,6 +76,7 @@ import AstronomyEconomicsStage from './renderers/AstronomyEconomicsStage';
 import { SIM_STYLES as S } from './styles';
 import './simulations.css';
 import { PageFrame, PageHeader } from '@/components/pagelm/page-kit';
+import { AiButton } from '@/components/pagelm/ai-button';
 
 const SWEEP_PARAM_BY_MODULE: Partial<Record<SimulationModuleId, string>> = {
   'physics-optics': 'objectDistCm',
@@ -493,9 +494,9 @@ export default function SimulationsPage({
 
   return (
     <PageFrame
-      accent={domainMeta.accent}
+      accent="#b5bfff"
       className="sim-root"
-      style={{ '--sim-accent': domainMeta.accent } as CSSProperties}
+      style={{ '--sim-accent': '#b5bfff' } as CSSProperties}
       data-simulations-studio=""
     >
       <button type="button" className="pl-back" onClick={onBack}>
@@ -852,15 +853,14 @@ export default function SimulationsPage({
             <section className={S.card} aria-label="Governing equations and guided tutor">
               <div className={S.sectionHead}>
                 <h3 className={S.sectionTitle}>Governing Laws &amp; AI Lab Guide</h3>
-                <button
-                  type="button"
-                  className={S.primaryBtn}
-                  style={{ minHeight: 33, padding: '0 12px' }}
+                <AiButton
+                  cancellable={false}
+                  loadingLabel="Preparing explanation"
                   disabled={guideBusy !== null}
-                  onClick={() => void runExplainState()}
+                  onClick={runExplainState}
                 >
-                  {guideBusy === 'explain' ? 'Analyzing…' : 'Explain current state'}
-                </button>
+                  Explain current state
+                </AiButton>
               </div>
 
               <div className={S.eqBox}>

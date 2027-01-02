@@ -135,7 +135,7 @@ export function createStudioArtifacts<T, Choice extends string, Row extends Summ
     async function generate(scope?: SourceScope) {
       const { topic: draft, choice, operation } = store.get();
       const topic = draft.trim();
-      if (!ready || operation || !topic) return;
+      if (!ready || operation || !topic) return false;
       const fallback = `Could not generate the ${label}. Check your model settings.`;
       store.update({ operation: { type: 'generate' }, error: '' });
       try {
@@ -148,6 +148,7 @@ export function createStudioArtifacts<T, Choice extends string, Row extends Summ
         store.update({ error: error instanceof ToolRequestError && error.status === 429
           ? `${busyLabel} generation is busy. Try again shortly.`
           : error instanceof Error && error.message === `Could not read the ${label}.` ? error.message : fallback });
+        return false;
       } finally {
         finish();
       }

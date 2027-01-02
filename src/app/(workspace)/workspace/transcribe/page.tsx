@@ -29,14 +29,14 @@ function selectFile(file: File) {
   }
 }
 
-async function submit() {
+async function submit(signal?: AbortSignal) {
   const { recording, busy } = transcript.read();
   if (!recording || busy) return;
   transcript.update({ busy: true, error: '' });
   try {
     const form = new FormData();
     form.set('file', recording);
-    const response = await fetch('/transcriber', { method: 'POST', body: form });
+    const response = await fetch('/transcriber', { method: 'POST', body: form, signal });
     if (!response.ok) {
       const data = response.status === 400 ? await response.json().catch(() => ({})) : {};
       throw new Error(data.error === 'google audio exceeds 60 seconds' ? 'Google transcription supports recordings up to 60 seconds.'
@@ -52,7 +52,8 @@ async function submit() {
       : data.studyMaterialsTruncated ? 'Study materials use the first 50,000 characters of the transcript.' : '';
     transcript.update({ text: data.transcription, done: true, materials, notice });
   } catch (error) {
-    transcript.update({ error: error instanceof Error ? error.message : 'Could not transcribe this recording.' });
+    if (!signal?.aborted) transcript.update({ error: error instanceof Error ? error.message : 'Could not transcribe this recording.' });
+    throw error;
   } finally {
     transcript.update({ busy: false });
   }

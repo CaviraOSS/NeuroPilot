@@ -13,8 +13,7 @@
 .exam-paper-footer p { margin: 0; }
 .exam-attempts { min-width: 0; padding: 20px 0; border-top: 1px solid var(--study-line); }
 .exam-attempts .study-empty { min-height: 140px; }
-.exam-history-trend { margin: 14px 0; padding: 11px; border: 1px solid var(--study-line); border-radius: 7px; }
-.exam-history-trend summary { cursor: pointer; font-size: 14px; }
+.exam-history-trend { margin: 14px 0; --lm-ember: #b5bfff; --focus-ring: var(--lm-ember); }
 .exam-workspace .preset-item { border-radius: 5px; }
 .exam-workspace .preset-detail { border-radius: 10px; }
 .exam-workspace .preset-item-title { white-space: normal; overflow-wrap: anywhere; }

@@ -50,11 +50,11 @@
 .evidence-workspace .evidence-reader { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; gap: 16px; margin: 0; border-top: 1px solid #252525; }
 .evidence-workspace .evidence-reading { min-width: 0; display: grid; gap: 14px; padding: 16px 0; }
 .evidence-workspace .evidence-meta-bar { display: flex; flex-wrap: wrap; gap: 5px 12px; color: #aaa; font-size: 12px; overflow-wrap: anywhere; }
-.evidence-workspace .evidence-text-panel, .evidence-workspace .evidence-pdf-wrap { padding: clamp(12px, 3vw, 30px); border: 1px solid #292929; border-radius: 8px; background: #101010; }
+.evidence-workspace .evidence-text-panel, .evidence-workspace .evidence-pdf-wrap { padding: clamp(14px, 3vw, 32px); border: 1px solid #252525; border-radius: 8px; background: #080809; }
 .evidence-workspace .evidence-text-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding-bottom: 10px; border-bottom: 1px solid #303030; }
 .evidence-workspace .evidence-text-head h4 { margin: 0; font-weight: 580; }
-.evidence-workspace .evidence-text-body { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.75; }
-.evidence-workspace .evidence-highlight { background: #eed78b; color: #171308; }
+.evidence-workspace .evidence-text-body { margin: 16px 0 0; max-width: 76ch; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.75; }
+.evidence-workspace .evidence-highlight { background: #b5bfff; color: #11121a; }
 .evidence-workspace .evidence-pdf-toolbar, .evidence-workspace .evidence-pdf-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .evidence-workspace .evidence-pdf-stage { display: grid; justify-items: center; min-width: 0; margin-top: 12px; }
 .evidence-workspace .evidence-pdf-canvas { display: block; max-width: 100%; height: auto; }

@@ -7,7 +7,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { animate, motion, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react';
+import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from 'motion/react';
 import './liquid-toggle.css';
 
 const TRACK = 62;
@@ -25,6 +25,7 @@ export type LiquidToggleProps = {
   label?: string;
   stretch?: number;
   speed?: number;
+  still?: boolean;
   disabled?: boolean;
   className?: string;
 };
@@ -35,9 +36,12 @@ export function LiquidToggle({
   label = 'Toggle',
   stretch = 36,
   speed = 50,
+  still = false,
   disabled = false,
   className = '',
 }: LiquidToggleProps) {
+  const reduceMotion = useReducedMotion();
+  const staticThumb = still || reduceMotion;
   const [held, setHeld] = useState(false);
   const [hot, setHot] = useState(false);
   const rail = useRef<HTMLButtonElement | null>(null);
@@ -63,9 +67,13 @@ export function LiquidToggle({
 
   useEffect(() => {
     if (held) return;
+    if (staticThumb) {
+      x.jump(checked ? OPEN_X : SHUT_X);
+      return;
+    }
     const run = animate(x, checked ? OPEN_X : SHUT_X, settle);
     return () => run.stop();
-  }, [checked, held, x, settle]);
+  }, [checked, held, x, settle, staticThumb]);
 
   const local = (clientX: number) => {
     const el = rail.current;
@@ -127,7 +135,7 @@ export function LiquidToggle({
         }}
       >
         <span className="liq-sw-blobs" aria-hidden="true">
-          <motion.span className="liq-thumb" style={{ x, scaleX: wide, scaleY: tall }} />
+          <motion.span className="liq-thumb" style={staticThumb ? { x } : { x, scaleX: wide, scaleY: tall }} />
         </span>
       </button>
     </div>

@@ -4,7 +4,9 @@ import { Fragment } from 'react';
 import { Mic } from 'lucide-react';
 import ToolPage from '../../_components/ToolPage';
 import { Icon } from '../../_components/Icon';
-import { Field, Notice, Panel, Toolbar } from '@/components/pagelm/page-kit';
+import { Field, Notice, Panel, Split, Toolbar } from '@/components/pagelm/page-kit';
+import { AiButton } from '@/components/pagelm/ai-button';
+import { AttachmentField } from '@/components/pagelm/attachment-field';
 
 type Materials = {
   summary: string;
@@ -31,7 +33,7 @@ export type TranscribeModel = {
   back: () => void;
   selectFile: (file: File) => void;
   setText: (text: string) => void;
-  submit: () => void;
+  submit: (signal?: AbortSignal) => Promise<void>;
   exportText: () => void;
 };
 
@@ -66,12 +68,14 @@ export default function TranscribePage({ model }: { model: TranscribeModel }) {
         </button>
       }
     >
-      <Panel>
-        <form id="liveTranscriptForm" className="tr-upload" onSubmit={event => { event.preventDefault(); model.submit(); }}>
-          <Field label="Recording" hint={model.filename || 'Audio or video · up to 10 MB'}>
-            <input
+      <Split className="pl-split--workbench">
+      <Panel title="Recording">
+        <form id="liveTranscriptForm" className="tr-upload" onSubmit={event => { event.preventDefault(); void model.submit().catch(() => {}); }}>
+          <Field label="Choose recording">
+            <AttachmentField
               name="recording"
-              type="file"
+              filename={model.filename}
+              hint="Audio or video · up to 10 MB"
               accept="audio/*,video/*"
               disabled={model.busy}
               onChange={event => {
@@ -82,9 +86,9 @@ export default function TranscribePage({ model }: { model: TranscribeModel }) {
             />
           </Field>
           <Toolbar>
-            <button className="pl-btn pl-btn--solid" type="submit" disabled={model.busy || !model.filename}>
-              {model.busy ? 'Transcribing…' : 'Transcribe recording'}
-            </button>
+            <AiButton disabled={model.busy || !model.filename} loadingLabel="Transcribing" doneLabel="Transcript ready" onClick={(_, { signal }) => model.submit(signal)}>
+              Transcribe recording
+            </AiButton>
             <small className="pl-hint">
               Your recording is sent to the transcription provider. For longer transcripts, the first 50,000 characters are also
               sent to the configured model for study materials.
@@ -109,6 +113,7 @@ export default function TranscribePage({ model }: { model: TranscribeModel }) {
           onChange={event => model.setText(event.target.value)}
         />
       </Panel>
+      </Split>
 
       {value ? (
         <Panel title="Study materials">
@@ -139,7 +144,7 @@ export default function TranscribePage({ model }: { model: TranscribeModel }) {
       )}
       <style>{`
         .tr-upload { display: grid; gap: 12px; }
-        .tr-editor { min-height: 240px; line-height: 1.7; font-size: 14px; }
+        .tr-editor { min-height: 320px; line-height: 1.7; font-size: 14px; }
         .tr-summary { margin: 0; font-size: 13.5px; line-height: 1.65; color: #d4d4d8; max-width: 74ch; }
         .tr-list { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; line-height: 1.55; color: #d4d4d8; }
         .tr-terms { margin: 0; display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr); gap: 8px 16px; font-size: 12.5px; }

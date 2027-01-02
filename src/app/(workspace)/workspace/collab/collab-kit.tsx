@@ -83,6 +83,9 @@ const CSS = `
 .clb-empty p{margin:0;max-width:46ch;font-size:12px;color:#858585;line-height:1.55;}
 .clb-pre{margin:0;padding:10px 11px;border-radius:9px;background:#050506;border:1px solid #252525;color:#e4e4e8;font-family:var(--lm-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11.5px;line-height:1.55;overflow:auto;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;}
 .clb-editor{min-height:330px;font-family:var(--lm-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12.8px;line-height:1.65;}
+.clb-doc-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:1px solid #252525;border-radius:10px;background:#080809;}
+.clb-doc-toolbar>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;}
+.clb-doc-toolbar>div+div{padding-inline-start:12px;border-inline-start:1px solid #363636;overflow-wrap:anywhere;}
 .clb-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid #252525;background:transparent;color:#b5b5b5;font-size:10.5px;line-height:1.4;}
 .clb-avatar{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:10px;font-weight:700;color:#050506;background:#f5f5f5;flex:0 0 auto;}
 .clb-option{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;border-radius:9px;border:1px solid #252525;background:#050506;color:#f5f5f5;font:inherit;font-size:13px;cursor:pointer;transition:border-color .14s ease,background-color .14s ease;}

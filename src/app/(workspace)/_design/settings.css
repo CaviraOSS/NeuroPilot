@@ -50,6 +50,13 @@
   letter-spacing: -0.01em;
 }
 
+.lm-settings__sections {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .lm-settings__scroll {
   flex: 1;
   min-height: 0;
@@ -73,7 +80,7 @@
   text-transform: uppercase;
   color: var(--lm-ink-soft);
 }
-.lm-settings__group h3 svg { color: var(--lm-ember); }
+.lm-settings__group h3 svg { color: var(--lm-ink-faint); }
 
 .lm-toggle-row > span:has(> button[role='switch']) {
   display: inline-flex;

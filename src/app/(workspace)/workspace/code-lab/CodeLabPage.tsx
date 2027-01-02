@@ -5,7 +5,7 @@ import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, ScopePicker, StudioShell, WarnNote, apiFetch, formatDate, jsonBody, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { GenStatus } from '../_studio/gen-status';
+import { StepPlayer } from '@/components/pagelm/step-player';
 
 type CodeTest = { name: string; args: unknown[]; expected: unknown; hidden?: boolean };
 type CodeExercise = {
@@ -245,7 +245,7 @@ export default function CodeLabPage() {
   const create_exercise = async (override?: { templateId?: string; topic?: string }) => {
     setError(''); setNotice('');
     const selectedTopic = (override?.topic ?? topic).trim();
-    if (!selectedTopic && !scope.notebookId) { setError('Enter a topic or select a notebook/source to pick an exercise.'); return; }
+    if (!selectedTopic && !scope.notebookId) { setError('Enter a topic or select a notebook/source to pick an exercise.'); return false; }
     setBusy(true);
     try {
       const data = await apiFetch<{ exercise: CodeExercise }>('/api/v1/studios/code-lab', jsonBody({
@@ -262,6 +262,7 @@ export default function CodeLabPage() {
       await load_overview();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create exercise');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -303,7 +304,7 @@ export default function CodeLabPage() {
   };
 
   const load_walkthrough = async () => {
-    if (!active) return;
+    if (!active) return false;
     setError(''); setWalkBusy(true);
     try {
       const data = await apiFetch<{ mode: string; lines: string[]; note?: string }>('/api/v1/studios/code-lab', jsonBody({
@@ -315,6 +316,7 @@ export default function CodeLabPage() {
       setWalkthrough(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not build walkthrough');
+      return false;
     } finally {
       setWalkBusy(false);
     }
@@ -330,7 +332,6 @@ export default function CodeLabPage() {
       kicker="New Studio Suite · STEM Labs"
       title="Code Lab"
       subtitle="Algorithm and CS exercises with test assertions, complexity hints and walkthroughs. Learner code runs only inside a sandboxed opaque-origin iframe + worker with a strict CSP, no network access and a hard timeout; the server never executes submitted code."
-      accent="violet"
       actions={<Btn onClick={() => void load_overview()}>Refresh</Btn>}
     >
       <InfoNote>
@@ -354,8 +355,7 @@ export default function CodeLabPage() {
                 <label className="ssl-muted" style={{ display: 'flex', gap: 7, alignItems: 'center', cursor: 'pointer', paddingBottom: 9 }}>
                   <input type="checkbox" checked={useAi} disabled={busy} onChange={event => setUseAi(event.target.checked)} /> Try AI-generated exercise (falls back to catalog)
                 </label>
-                <AiButton variant="solid" loadingLabel={['Drafting prompt', 'Preparing tests']} doneLabel="Ready" disabled={busy} onClick={() => create_exercise()}>Build exercise</AiButton>
-                {busy && <GenStatus label="Preparing exercise" />}
+                <AiButton variant="solid" cancellable={false} loadingLabel="Building exercise" doneLabel="Ready" disabled={busy} onClick={() => create_exercise()}>Build exercise</AiButton>
               </div>
               <div>
                 <span className="ssl-label">Curated catalog</span>
@@ -486,7 +486,9 @@ export default function CodeLabPage() {
               <Card
                 title="Line-by-line walkthrough"
                 subtitle="Deterministic outline by default; enable AI walkthrough for explanations of your exact code."
-                actions={<Btn onClick={() => void load_walkthrough()} disabled={walkBusy}>{walkBusy ? 'Building…' : 'Explain my code'}</Btn>}
+                actions={useAiWalkthrough
+                  ? <AiButton cancellable={false} loadingLabel="Building walkthrough" disabled={walkBusy} onClick={load_walkthrough}>Explain my code</AiButton>
+                  : <Btn onClick={() => void load_walkthrough()} disabled={walkBusy}>{walkBusy ? 'Building…' : 'Explain my code'}</Btn>}
               >
                 {!walkthrough ? (
                   <p className="ssl-muted">Run the tests first, then request a walkthrough. The server never executes your code — it only reads the text you submit.</p>
@@ -496,11 +498,17 @@ export default function CodeLabPage() {
                       <Badge tone={walkthrough.mode === 'ai' ? 'accent' : 'default'}>{walkthrough.mode === 'ai' ? 'AI walkthrough' : 'deterministic outline'}</Badge>
                       {walkthrough.note && <span className="ssl-hint">{walkthrough.note}</span>}
                     </div>
-                    <ol className="ssl-steps">
-                      {walkthrough.lines.filter(line => line.trim()).map((line, index) => (
-                        <li key={index} className="ssl-step"><p className="ssl-mono" style={{ overflowWrap: 'anywhere' }}>{line}</p></li>
-                      ))}
-                    </ol>
+                    <StepPlayer
+                      label="Walkthrough steps"
+                      steps={walkthrough.lines
+                        .map((line, lineNumber) => ({ line, lineNumber }))
+                        .filter(item => item.line.trim())
+                        .map(item => ({
+                          title: `Line ${item.lineNumber + 1}`,
+                          detail: item.line,
+                          mono: true,
+                        }))}
+                    />
                   </div>
                 )}
               </Card>

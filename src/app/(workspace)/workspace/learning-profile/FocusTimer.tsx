@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { SegmentTimer } from '@/components/pagelm/segment-timer';
 import { jsonRequest, toolRequest } from '../report/studio-artifacts';
 
 const storageKey = 'pagelm-access-focus';
@@ -102,18 +103,21 @@ export function FocusTimer({ ready }: { ready: boolean }) {
   }, [block]);
   const time = block ? Math.max(now, block.startedAt) : 0;
   const remaining = block ? Math.max(0, Math.ceil((block.endsAt - time) / 1000)) : duration * 60;
-  const progress = block ? Math.min(100, 100 * (time - block.startedAt) / (block.endsAt - block.startedAt)) : 0;
+  const totalSeconds = block ? Math.max(1, (block.endsAt - block.startedAt) / 1000) : duration * 60;
   const clock = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
 
   return (
     <section className={`learning-section learning-focus${block ? ' is-running' : ''}`}>
-      <div className="learning-section-head"><h2>Focus timer</h2>{block && <span>{block.minutes} min block</span>}</div>
-      <strong className="focus-clock" id="focusClock" role="timer">{clock}</strong>
+      <div className="learning-section-head"><h2>Focus timer</h2></div>
+      <SegmentTimer
+        secondsRemaining={remaining}
+        totalSeconds={totalSeconds}
+        clock={clock}
+        running={Boolean(block)}
+        label={block ? `${block.minutes} min block` : `${duration} min block`}
+      />
       {block ? (
-        <>
-          <div className="mastery-track" aria-hidden="true"><i id="focusTrack" style={{ width: `${progress}%` }} /></div>
-          <button className="action secondary" type="button" disabled={!ready} onClick={timer.stop}>Stop &amp; log time</button>
-        </>
+        <button className="action secondary" type="button" disabled={!ready} onClick={timer.stop}>Stop &amp; log time</button>
       ) : (
         <>
           <p className="learning-empty">Finished minutes are saved to your profile.</p>

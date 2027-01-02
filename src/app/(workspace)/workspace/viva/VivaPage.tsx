@@ -22,12 +22,11 @@ import {
 import { useWorkspace } from '../../_components/WorkspaceProvider';
 import { AiButton } from '@/components/pagelm/ai-button';
 import OrbDither from '@/components/pagelm/orb-dither';
-import { GenStatus } from '../_studio/gen-status';
 
 const VIVA_CSS = `
 .vv-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:18px;align-items:start;}
 .vv-examiner-box{border:1px solid #252525;border-left:2px solid var(--pl-accent);border-radius:11px;padding:14px 16px;}
-.vv-followup-box{border:1px solid #3a3220;border-left:2px solid #e2c28f;border-radius:11px;padding:14px;margin-top:12px;}
+.vv-followup-box{border:1px solid #363636;border-radius:11px;padding:14px;margin-top:12px;}
 .vv-voice-stage{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:11px;border:1px solid #252525;}
 .vv-voice-meta{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .vv-voice-meta strong{font-size:13px;color:#f5f5f5;font-weight:600;}
@@ -41,9 +40,9 @@ const VIVA_CSS = `
 .vv-bar>span{display:block;height:100%;border-radius:999px;background:var(--pl-accent);}
 .vv-turn-item{border-top:1px solid #252525;padding:14px 0 0;display:flex;flex-direction:column;gap:10px;}
 .vv-bubble{padding:9px 12px;border-left:2px solid #252525;font-size:13px;line-height:1.55;}
-.vv-bubble-q{border-left-color:var(--pl-accent);color:#f5f5f5;}
-.vv-bubble-a{border-left-color:#34d399;color:#d9f2e6;}
-.vv-bubble-f{border-left-color:#e2c28f;color:#f5e6c4;}
+.vv-bubble-q{border-left-color:#858585;color:#f5f5f5;}
+.vv-bubble-a{border-left-color:#555;color:#dedede;}
+.vv-bubble-f{border-left-color:#363636;color:#c5c5c5;}
 .vv-verdict{border:1px solid #252525;border-left:2px solid var(--pl-accent);border-radius:12px;padding:18px;}
 @media(max-width:980px){.vv-grid,.vv-rubric-grid{grid-template-columns:minmax(0,1fr);}}
 `;
@@ -234,13 +233,14 @@ export default function VivaPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start oral viva');
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
   const submitAnswer = async (skipFollowUp = false) => {
-    if (!session) return;
+    if (!session) return false;
     setBusy(true);
     setError('');
     setNotice('');
@@ -279,6 +279,7 @@ export default function VivaPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit viva response');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -514,14 +515,14 @@ export default function VivaPage() {
               </label>
               <AiButton
                 variant="solid"
-                loadingLabel={['Convening examiner', 'Preparing questions']}
+                cancellable={false}
+                loadingLabel="Preparing questions"
                 doneLabel="Viva ready"
                 disabled={busy}
                 onClick={() => startViva()}
               >
                 Begin Spoken Viva
               </AiButton>
-              {busy && <GenStatus label="Convening viva" />}
             </div>
           </div>
         </Panel>
@@ -701,7 +702,8 @@ export default function VivaPage() {
                           ) : null}
                           <AiButton
                             variant="solid"
-                            loadingLabel={['Evaluating defense', 'Scoring rubric']}
+                            cancellable={false}
+                            loadingLabel="Grading answer"
                             doneLabel="Graded"
                             disabled={busy || !answer.trim()}
                             onClick={() => submitAnswer(false)}

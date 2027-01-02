@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import {
   Check, ChevronRight, Command, Focus, ImagePlus, KeyRound, Monitor, Moon, Palette, RotateCcw, Sparkles, Volume2, X,
 } from 'lucide-react';
-import { motion, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import {
   emberColors, emberNames, layouts, normalizeHexColor, resolveAccentHex, resolveAccentLabel, useWorkspace, workspaceColors,
 } from '../_components/WorkspaceProvider';
@@ -23,6 +23,8 @@ import {
 import { Switch } from '../_components/ui-kit/components/motion/switch';
 import { LiquidToggle } from '../_components/ui-kit/components/bencho/liquid-toggle';
 import { Compare } from '../_components/ui-kit/components/bencho/image-compare';
+import { EffortSlider, type ModelEffort } from '@/components/pagelm/effort-slider';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../_components/ui-kit/components/wensity/tabs';
 import {
   AiButton,
   FollowCursorLabel,
@@ -34,10 +36,10 @@ import './settings.css';
 type ModelSummary = {
   activeProvider?: string;
   activeModel?: string;
+  reasoningEffort?: ModelEffort;
   providers?: { id: string; label?: string; configured?: boolean; logo?: string; accent?: string }[];
 };
 type SpeechProvider = { id: string; label?: string; logo?: string; configured?: boolean };
-type ProviderModel = { id?: string; metadata?: { reasoning?: boolean } };
 
 type TabId = 'appearance' | 'workspace' | 'ai' | 'keys';
 const TABS: { id: TabId; label: string; icon: typeof Palette }[] = [
@@ -65,7 +67,6 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
   const { prefs, setPreferences, setFocus, openDialog, lite } = useWorkspace();
   const [models, setModels] = useState<ModelSummary | null>(null);
   const [speech, setSpeech] = useState<SpeechProvider[]>([]);
-  const [activeModels, setActiveModels] = useState<ProviderModel[]>([]);
   const [syncNote, setSyncNote] = useState('');
   const customBg = useCustomBackground();
   const [compactRail, setCompactRail] = useState(false);
@@ -76,7 +77,6 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
   const bgInputRef = useRef<HTMLInputElement>(null);
   const bgUploadAbort = useRef<AbortController | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const tabList = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setHexDraft(resolveAccentHex(prefs).toUpperCase());
@@ -111,20 +111,6 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
   }, [open, showLayout]);
 
   useEffect(() => {
-    if (!open || !models?.activeProvider) return;
-    const controller = new AbortController();
-    void fetch(`/api/v1/models?provider=${encodeURIComponent(models.activeProvider)}`, { cache: 'no-store', signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
-      .then(data => {
-        if (controller.signal.aborted) return;
-        const list = (data?.data?.models ?? []) as ProviderModel[];
-        setActiveModels(Array.isArray(list) ? list : []);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [open, models?.activeProvider]);
-
-  useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); onClose(); }
@@ -156,8 +142,7 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
         throw new Error(typeof payload?.message === 'string' ? payload.message : 'Model refresh failed');
       }
       if (targetProvider) {
-        const list = (payload.data?.models ?? []) as ProviderModel[];
-        setActiveModels(Array.isArray(list) ? list : []);
+        const list = Array.isArray(payload.data?.models) ? payload.data.models : [];
         setSyncNote(`${list.length} ${list.length === 1 ? 'model' : 'models'} available`);
       } else if (payload.data) {
         const summary = payload.data as ModelSummary;
@@ -175,11 +160,6 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
   const accentLabel = resolveAccentLabel(prefs);
   const provider = models?.providers?.find(item => item.id === models.activeProvider);
   const speechProviders = speech.slice(0, 7);
-  const activeModelMeta = activeModels.find(model => model.id === models?.activeModel);
-  const supportsEffort = Boolean(
-    models?.activeProvider === 'groq' || activeModelMeta?.metadata?.reasoning === true,
-  );
-  const effortDefault = models?.activeProvider === 'groq' && models.activeModel?.includes('gpt-oss') ? 'low' : 'default';
   const scene = sceneById[prefs.art] ?? scenes[0];
   const activePlate = scene;
   const activeBackdrop = prefs.backdrop;
@@ -232,18 +212,6 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
     window.dispatchEvent(new Event('pagelm-rail'));
   }
 
-  const onTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
-    event.preventDefault();
-    const index = TABS.findIndex(item => item.id === tab);
-    const next = event.key === 'Home' ? 0
-      : event.key === 'End' ? TABS.length - 1
-      : event.key === 'ArrowRight' ? (index + 1) % TABS.length
-      : (index - 1 + TABS.length) % TABS.length;
-    setTab(TABS[next].id);
-    tabList.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-  };
-
   return (
     <div className="lm-settings" role="dialog" aria-modal="true" aria-label="Settings">
       <button type="button" className="lm-settings__scrim" aria-label="Close settings" onClick={onClose} />
@@ -256,39 +224,32 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
             </button>
           </header>
 
-          <div className="lm-settings__tabs" role="tablist" aria-label="Settings sections" ref={tabList} onKeyDown={onTabKey}>
+          <Tabs className="lm-settings__sections" value={tab} onValueChange={value => {
+            const item = TABS.find(item => item.id === value);
+            if (item) setTab(item.id);
+          }}>
+          <TabsList className="lm-settings__tabs" aria-label="Settings sections" activateOnFocus loopFocus>
             {TABS.map(item => {
               const TabIcon = item.icon;
-              const selected = tab === item.id;
               return (
-                <button
+                <TabsTrigger
                   key={item.id}
-                  type="button"
-                  role="tab"
-                  id={`lm-set-tab-${item.id}`}
-                  aria-selected={selected}
-                  aria-controls={`lm-set-panel-${item.id}`}
-                  tabIndex={selected ? 0 : -1}
+                  value={item.id}
+                  selected={tab === item.id}
+                  still={!prefs.motion || lite}
+                  indicatorClass="lm-settings__tab-pill"
                   className="lm-settings__tab"
-                  onClick={() => setTab(item.id)}
                 >
-                  {selected && (
-                    <motion.span
-                      layoutId="lm-settings-tab-indicator"
-                      className="lm-settings__tab-pill"
-                      transition={{ type: 'spring', stiffness: 440, damping: 38, mass: 0.6 }}
-                    />
-                  )}
                   <TabIcon size={13} strokeWidth={1.7} aria-hidden="true" />
                   <span>{item.label}</span>
-                </button>
+                </TabsTrigger>
               );
             })}
-          </div>
+          </TabsList>
 
           <div className="lm-settings__scroll">
             {tab === 'appearance' && (
-              <div role="tabpanel" id="lm-set-panel-appearance" aria-labelledby="lm-set-tab-appearance">
+              <TabsContent value="appearance">
                 <section className="lm-settings__group" aria-labelledby="lm-set-atmosphere">
                   <h3 id="lm-set-atmosphere">Finish</h3>
                   <div className="lm-segment lm-segment--grid" role="radiogroup" aria-label="Background finish">
@@ -637,16 +598,17 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                     <LiquidToggle
                       label="Motion"
                       checked={prefs.motion}
+                      still={!prefs.motion || lite}
                       onCheckedChange={motionValue => setPreferences({ motion: motionValue })}
                     />
                   </div>
                   {lite && <p className="lm-settings__hint">Lite rendering is active on this device, so artwork draws with larger dots and holds still.</p>}
                 </section>
-              </div>
+              </TabsContent>
             )}
 
             {tab === 'workspace' && (
-              <div role="tabpanel" id="lm-set-panel-workspace" aria-labelledby="lm-set-tab-workspace">
+              <TabsContent value="workspace">
                 <section className="lm-settings__group" aria-labelledby="lm-set-workspace">
                   <h3 id="lm-set-workspace">Navigation</h3>
                   <fieldset className="lm-layouts">
@@ -679,11 +641,11 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                     <Switch ariaLabel="Focus mode" checked={prefs.focus} onCheckedChange={setFocus} />
                   </div>
                 </section>
-              </div>
+              </TabsContent>
             )}
 
             {tab === 'ai' && (
-              <div role="tabpanel" id="lm-set-panel-ai" aria-labelledby="lm-set-tab-ai">
+              <TabsContent value="ai">
                 <section className="lm-settings__group" aria-labelledby="lm-set-ai">
                   <h3 id="lm-set-ai"><KeyRound size={13} strokeWidth={1.6} /> AI provider</h3>
                   <GlowingBorder
@@ -695,7 +657,7 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                     contentClassName="lm-gb-card"
                   >
                     <div className="lm-provider">
-                      <ProviderLogo logo={provider?.logo} label={provider?.label ?? models?.activeProvider} size={26} />
+                      <ProviderLogo key={models?.activeProvider} logo={provider?.logo} label={provider?.label ?? models?.activeProvider} size={26} />
                       <div>
                         <strong>{provider?.label ?? models?.activeProvider ?? 'Not configured'}</strong>
                         <span>{models?.activeModel ?? 'Choose a model'}</span>
@@ -709,7 +671,7 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                   <div className="lm-ai-actions">
                     <AiButton
                       variant="soft"
-                      loadingLabel={['Connecting', 'Syncing catalog']}
+                      loadingLabel="Syncing model catalog"
                       doneLabel="Catalog synced"
                       errorLabel="Retry sync"
                       onClick={handleSyncModels}
@@ -720,20 +682,7 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                     {syncNote && <span className="lm-ai-actions__note">{syncNote}</span>}
                   </div>
 
-                  {supportsEffort ? (
-                    <div className="lm-effort">
-                      <div>
-                        <strong>Reasoning effort</strong>
-                        <span>This model supports a reasoning-effort hint. It is applied from the provider environment.</span>
-                      </div>
-                      <div className="lm-effort__pills" aria-label="Reasoning effort supported values">
-                        {['low', 'medium', 'high'].map(level => (
-                          <span key={level} className="lm-effort__pill" data-active={level === effortDefault || (effortDefault === 'default' && level === 'medium') || undefined}>{level}</span>
-                        ))}
-                      </div>
-                      <code className="lm-effort__key">GROQ_REASONING_EFFORT={effortDefault === 'default' ? 'medium' : effortDefault}</code>
-                    </div>
-                  ) : null}
+                  {models?.reasoningEffort && <EffortSlider {...models.reasoningEffort} />}
 
                   <button type="button" className="lm-settings__link" onClick={() => { onClose(); openDialog('models'); }}>
                     <Moon size={14} strokeWidth={1.6} />
@@ -756,11 +705,11 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                     <p className="lm-settings__hint">Official provider marks are served locally from /provider-logos.</p>
                   </section>
                 )}
-              </div>
+              </TabsContent>
             )}
 
             {tab === 'keys' && (
-              <div role="tabpanel" id="lm-set-panel-keys" aria-labelledby="lm-set-tab-keys">
+              <TabsContent value="keys">
                 <section className="lm-settings__group" aria-labelledby="lm-set-sound">
                   <h3 id="lm-set-sound"><Volume2 size={13} strokeWidth={1.6} /> Sound</h3>
                   <div className="lm-toggle-row">
@@ -781,9 +730,10 @@ export default function SettingsSheet({ open, showLayout, onClose }: { open: boo
                     <div><dt>Close panel</dt><dd><kbd>esc</kbd></dd></div>
                   </dl>
                 </section>
-              </div>
+              </TabsContent>
             )}
           </div>
+          </Tabs>
         </aside>
       </MotionConfig>
     </div>

@@ -1,0 +1,83 @@
+/* PageLM SegmentTimer — segmented real countdown (pure AMOLED, neutral surfaces) */
+
+.pg-st {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #080809;
+  border: 1px solid #222225;
+  color: #f5f5f5;
+  font-family: var(--lm-font, 'PageLM OPSans', OPSans, Inter, sans-serif);
+  min-width: 0;
+}
+
+.pg-st__readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pg-st__clock {
+  font-size: clamp(28px, 5vw, 38px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #f5f5f5;
+}
+
+.pg-st:not([data-running]) .pg-st__clock {
+  color: #858585;
+}
+
+.pg-st__label {
+  font-size: 12px;
+  color: #a4a4aa;
+}
+
+.pg-st__segments {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pg-st__segments i {
+  flex: 1 1 0;
+  min-width: 2px;
+  height: 12px;
+  border-radius: 2px;
+  background: #1a1a1d;
+  transition: background-color 220ms ease, opacity 220ms ease;
+}
+
+.pg-st__segments i[data-on] {
+  background: #f5f5f5;
+}
+
+.pg-st:not([data-running]) .pg-st__segments i[data-on] {
+  background: #3a3a40;
+}
+
+.pg-st__segments i[data-spent] {
+  opacity: 0.55;
+}
+
+@media (max-width: 420px) {
+  .pg-st__segments {
+    gap: 2px;
+  }
+  .pg-st__segments i {
+    height: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-st__segments i {
+    transition: none;
+  }
+}

@@ -6,7 +6,6 @@ import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, ScopePicker, StudioShell, apiFetch, formatDate, jsonBody, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { GenStatus } from '../_studio/gen-status';
 
 type Activity = { type: string; label: string; description: string; route: string };
 type Ref = { sourceId: string; filename: string; revision: number; page: number | null; excerpt: string };
@@ -78,8 +77,8 @@ export default function CoursesPage() {
   const build = async () => {
     setError('');
     const count = Number(moduleCount);
-    if (!Number.isInteger(count) || count < 1 || count > 12) { setError('Module count must be between 1 and 12.'); return; }
-    if (!scope.notebookId && !scope.sourceIds.length && !topic.trim() && !title.trim()) { setError('Select a notebook/source or enter a topic/title.'); return; }
+    if (!Number.isInteger(count) || count < 1 || count > 12) { setError('Module count must be between 1 and 12.'); return false; }
+    if (!scope.notebookId && !scope.sourceIds.length && !topic.trim() && !title.trim()) { setError('Select a notebook/source or enter a topic/title.'); return false; }
     setBusy(true);
     try {
       const data = await apiFetch<{ course: Course }>('/api/v1/studios/courses', jsonBody({
@@ -97,6 +96,7 @@ export default function CoursesPage() {
       await load_list();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not build course');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -144,7 +144,6 @@ export default function CoursesPage() {
       kicker="New Studio Suite · Curriculum"
       title="Course Builder"
       subtitle="Turn study material into a prerequisite-ordered multi-module course with lessons, linked Studio activities (SmartNotes, Flashcards, Quiz, ExamLab, Math/Code Lab), completion tracking and full source provenance."
-      accent="cyan"
     >
       <div className="ssl-grid ssl-grid-main">
         <div className="ssl-col">
@@ -173,8 +172,7 @@ export default function CoursesPage() {
                 <label className="ssl-muted" style={{ display: 'flex', gap: 7, alignItems: 'center', cursor: 'pointer' }}>
                   <input type="checkbox" checked={useAi} disabled={busy} onChange={event => setUseAi(event.target.checked)} /> Use AI outline when configured (deterministic fallback)
                 </label>
-                <AiButton variant="solid" loadingLabel={['Mapping modules', 'Structuring course']} doneLabel="Course ready" disabled={busy} onClick={() => build()}>Build course</AiButton>
-                {busy && <GenStatus label="Structuring course" />}
+                <AiButton variant="solid" cancellable={false} loadingLabel="Building course" doneLabel="Course ready" disabled={busy} onClick={() => build()}>Build course</AiButton>
               </div>
               <ErrorNote message={error} />
               <InfoNote><span>Completion is stored per lesson, so progress survives reloads. Every lesson keeps the source filename, revision and excerpt it was built from.</span></InfoNote>

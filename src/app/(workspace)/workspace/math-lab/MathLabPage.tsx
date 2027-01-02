@@ -5,7 +5,7 @@ import {
   Badge, Btn, Card, ErrorNote, Field, StudioShell, apiFetch, formatDate, jsonBody, useSearchParam,
 } from './studio-kit';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { GenStatus } from '../_studio/gen-status';
+import { StepPlayer } from '@/components/pagelm/step-player';
 
 type MathStep = { title: string; detail: string };
 type MathRun = {
@@ -215,7 +215,7 @@ export default function MathLabPage() {
     setError('');
     let payload: Record<string, unknown>;
     try { payload = build_payload(); }
-    catch (err) { setError(err instanceof Error ? err.message : 'invalid input'); return; }
+    catch (err) { setError(err instanceof Error ? err.message : 'invalid input'); return false; }
     setBusy(true);
     try {
       const data = await apiFetch<{ run: MathRun }>('/api/v1/studios/math-lab', jsonBody(payload));
@@ -223,6 +223,7 @@ export default function MathLabPage() {
       void load_overview();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'calculation failed');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -249,7 +250,6 @@ export default function MathLabPage() {
       kicker="New Studio Suite · STEM Labs"
       title="Math Lab"
       subtitle="Deterministic symbolic and numerical mathematics with full step-by-step derivations. Every result is computed locally from a parsed expression — the optional AI explanation only interprets the verified steps."
-      accent="blue"
       actions={<Btn onClick={() => void load_overview()} disabled={historyBusy}>{historyBusy ? 'Refreshing…' : 'Refresh history'}</Btn>}
     >
       <div className="ssl-tabs" role="tablist" aria-label="Math operation">
@@ -351,8 +351,7 @@ export default function MathLabPage() {
                   <input id="math-ai-explain" type="checkbox" checked={includeExplanation} disabled={busy} onChange={event => setIncludeExplanation(event.target.checked)} />
                   <label htmlFor="math-ai-explain" className="ssl-muted" style={{ cursor: 'pointer' }}>Add optional AI intuition (never changes the calculation)</label>
                 </div>
-                <AiButton variant="solid" loadingLabel={['Solving steps', 'Computing']} doneLabel="Solved" disabled={busy} onClick={() => run_math()}>Compute</AiButton>
-                {busy && <GenStatus label="Computing" />}
+                <AiButton variant="solid" cancellable={false} loadingLabel="Computing" doneLabel="Solved" disabled={busy} onClick={() => run_math()}>Compute</AiButton>
               </div>
               {includeExplanation && (
                 <Field label="Topic for the intuition explanation (optional)">
@@ -410,17 +409,15 @@ export default function MathLabPage() {
                   <pre className="ssl-pre">{run.result.result.formatted}</pre>
                 )}
                 {run.result.steps.length > 0 && (
-                  <div>
-                    <span className="ssl-label">Step-by-step derivation</span>
-                    <ol className="ssl-steps" style={{ marginTop: 8 }}>
-                      {run.result.steps.map((step, index) => (
-                        <li className="ssl-step" key={index}>
-                          <h4>{step.title}</h4>
-                          <p className="ssl-mono" style={{ overflowWrap: 'anywhere' }}>{step.detail}</p>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
+                  <StepPlayer
+                    key={run.id}
+                    label="Step-by-step derivation"
+                    steps={run.result.steps.map(step => ({
+                      title: step.title,
+                      detail: step.detail,
+                      mono: true,
+                    }))}
+                  />
                 )}
                 {run.result.intuition && (
                   <div className="ssl-info" style={{ flexDirection: 'column' }}>

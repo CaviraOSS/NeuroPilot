@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { useWorkspace } from './WorkspaceProvider';
 import { Card } from './ui-kit/components/motion/card';
 import { Tabs, TabsList, TabsTrigger } from './ui-kit/components/motion/tabs';
+import { EffortSlider } from '@/components/pagelm/effort-slider';
 import { Input } from './ui-kit/components/wensity/input';
 import { Switch } from './ui-kit/components/wensity/switch';
 import { Button } from './ui-kit/components/wensity/button';
@@ -237,7 +238,18 @@ function SwitchModelList({ provider, onSelect, filter = '', manage = false, enab
           <Button type="button" variant={active ? 'default' : 'outline'} size="sm" disabled={busy} aria-pressed={active}
             className="setup-model-pick [&:where(*,#tw-sheet-style)]:[flex:1] [&:where(*,#tw-sheet-style)]:[justify-content:space-between] [&:where(*,#tw-sheet-style)]:[overflow-wrap:anywhere]"
             onClick={() => { if (!active) void change('select', item.id); else onSelect?.(); }}>
-            <span>{item.name || item.id}{item.name && item.name !== item.id && <small className={settingsNote}> · {item.id}</small>}</span>
+            <span>
+              {item.name || item.id}{item.name && item.name !== item.id && <small className={settingsNote}> · {item.id}</small>}
+              {'metadata' in item && item.metadata && (
+                <small className={settingsNote}>
+                  {[
+                    item.metadata.reasoning === true ? 'Reasoning' : '',
+                    item.metadata.modalities?.input?.length ? `Input: ${item.metadata.modalities.input.join(', ')}` : '',
+                    item.metadata.modalities?.output?.length ? `Output: ${item.metadata.modalities.output.join(', ')}` : '',
+                  ].filter(Boolean).join(' · ')}
+                </small>
+              )}
+            </span>
             <Badge variant={active ? 'success' : 'neutral'} size="sm" radius="pill">
               {audio ? (item.mode === 'tts' ? 'Podcast' : 'Transcription') : item.source}{active ? ' · Active' : ''}
             </Badge>
@@ -422,6 +434,7 @@ export function ProviderSettings({ initialProvider, onComplete, setup = false, c
     ?? options[0];
   const showAudio = !!entry?.audio && (mode === 'audio' || !entry.text);
   const isAudioCatalog = entry?.id === 'gradium' || entry?.id === 'elevenlabs';
+  const active = summary.data?.providers.find(provider => provider.id === summary.data?.activeProvider);
 
   function saveConnection() {
     toast(setup ? 'AI provider connected.' : 'Provider connection saved.');
@@ -430,7 +443,16 @@ export function ProviderSettings({ initialProvider, onComplete, setup = false, c
   }
 
   return <div className={settingsStack}>
-    {!setup && <p className={settingsNote}>Active chat model: {summary.data?.activeProvider ? `${summary.data.providers.find(item => item.id === summary.data?.activeProvider)?.label ?? summary.data.activeProvider} · ${summary.data.activeModel ?? 'Default'}` : 'Environment defaults'}</p>}
+    {!setup && <section className={settingsPanel} aria-label="Active chat model">
+      <div className={settingsRow}>
+        {active && <ProviderBadge key={active.id} provider={active} />}
+        <div>
+          <h3 className={settingsHeading}>{summary.data?.activeModel ?? 'No active model'}</h3>
+          {active && <p className={settingsNote}>{active.label} · {active.configured ? 'Configured' : 'Needs setup'}</p>}
+        </div>
+      </div>
+      {active?.configured && summary.data?.reasoningEffort && <EffortSlider {...summary.data.reasoningEffort} />}
+    </section>}
     {providers.loading && !providers.data && <SettingsLoading>Loading providers…</SettingsLoading>}
     <SettingsError error={providers.error} retry={providers.refresh} />
     <SettingsError error={speech.error} retry={speech.refresh} />

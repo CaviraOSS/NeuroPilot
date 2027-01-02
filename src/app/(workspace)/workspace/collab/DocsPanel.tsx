@@ -310,14 +310,24 @@ export default function DocsPanel({ user }: { user: CollabUser }) {
             <>
               <Card
                 title={detail.title}
-                subtitle={`Revision ${detail.revision} · your role: ${detail.myRole ?? 'viewer'} · ID ${''}`}
-                actions={<>
-                  <CopyId value={detail.id} />
-                  {detail.canEdit && <Badge tone="accent">can edit</Badge>}
-                  {detail.canManage && <Btn size="sm" variant="danger" disabled={busy} onClick={() => void delete_doc()}>Delete</Btn>}
-                </>}
+                subtitle={`Revision ${detail.revision} · ${content.length.toLocaleString()} characters`}
               >
                 <div className="clb-col">
+                  <div className="clb-doc-toolbar" role="group" aria-label="Document access and presence">
+                    <div>
+                      {detail.myRole && <Badge tone="neutral">{detail.myRole}</Badge>}
+                      <CopyId value={detail.id} />
+                      {detail.canManage && <Btn size="sm" variant="danger" disabled={busy} onClick={() => void delete_doc()}>Delete</Btn>}
+                    </div>
+                    <div aria-label="Other active editors">
+                      {detail.presence.filter(item => !item.isSelf).map(item => (
+                        <span key={item.userId} className="clb-chip">
+                          {item.displayName} · {item.typing ? 'typing' : `cursor ${item.cursor}`}
+                        </span>
+                      ))}
+                      {!detail.presence.some(item => !item.isSelf) && <span className="clb-hint">No other active editors</span>}
+                    </div>
+                  </div>
                   {detail.canEdit && (
                     <div className="clb-row" style={{ alignItems: 'flex-end' }}>
                       <Field label="Document title">
@@ -363,17 +373,7 @@ export default function DocsPanel({ user }: { user: CollabUser }) {
                       </Btn>
                     </div>
                   )}
-                  <div className="clb-row" style={{ justifyContent: 'space-between' }}>
-                    <span className="clb-muted">{content.length.toLocaleString()} characters · {detail.revisionCount} revisions · {detail.contributors.length} contributor{detail.contributors.length === 1 ? '' : 's'}</span>
-                    <span className="clb-row" style={{ gap: 5 }}>
-                      {detail.presence.filter(item => !item.isSelf).map(item => (
-                        <span key={item.userId} className="clb-chip">
-                          <Avatar name={item.displayName} /> {item.displayName} · {item.typing ? 'typing' : `cursor ${item.cursor}`}
-                        </span>
-                      ))}
-                      {detail.presence.filter(item => !item.isSelf).length === 0 && <span className="clb-hint">No other active editors right now</span>}
-                    </span>
-                  </div>
+                  <span className="clb-muted">{detail.revisionCount} revisions · {detail.contributors.length} contributor{detail.contributors.length === 1 ? '' : 's'}</span>
                 </div>
               </Card>
 

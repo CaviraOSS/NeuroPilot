@@ -113,11 +113,18 @@ export const list_models = async (provider: string, env: env = process.env, abor
 
 const has_value = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 
+const groq_effort_levels = ['low', 'medium', 'high'] as const;
+
 export const provider_summaries = (env: env = process.env) => {
   const { provider: active_provider, model: active_model } = active_selection(env);
+  const definition = active_provider === 'groq' && active_model ? provider_definition_for(active_provider) : undefined;
+  const default_effort = active_model ? definition?.reasoning_defaults?.[active_model] : undefined;
+  const configured_effort = definition?.reasoning_env ? env[definition.reasoning_env] || default_effort : undefined;
+  const effort = default_effort && groq_effort_levels.find(level => level === configured_effort);
   return {
     activeProvider: active_provider,
     activeModel: active_model,
+    ...(effort ? { reasoningEffort: { levels: groq_effort_levels, value: effort } } : {}),
     providers: provider_ids().map(id => {
       const connection = provider_connection_envs(id)!;
       return {

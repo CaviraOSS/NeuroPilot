@@ -926,8 +926,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
             </div>
 
             {!historyLoading && !historyError && history.length > 0 && (
-              <details className="exam-history-trend">
-                <summary>Score trend</summary>
+              <div className="exam-history-trend">
                 <DitherChart
                   title="Score trend across attempts"
                   data={historyChartPoints}
@@ -948,7 +947,7 @@ export default function ExamPage({ model }: { model: ExamModel }) {
                   emptyTitle="No exam history yet"
                   emptyBody="Complete a preset or generated exam and your score progression will plot here."
                 />
-              </details>
+              </div>
             )}
 
             <div className={`${C.listStack} exam-margin-top-14px`}>

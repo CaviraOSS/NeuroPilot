@@ -29,13 +29,14 @@ const HEIGHT = 650;
 const DRAWER_CSS = `
 .ssl-atlas-wrap{position:relative;}
 .ssl-drawer-backdrop{position:fixed;inset:0;z-index:140;background:rgba(0,0,0,.6);}
-.ssl-drawer{position:fixed;top:0;right:0;bottom:0;z-index:150;width:min(420px,100vw);background:#080809;border-left:1px solid #242428;box-shadow:-24px 0 60px rgba(0,0,0,.78);padding:20px 18px 40px;overflow-y:auto;color:#f5f5f5;}
+.ssl-drawer{position:fixed;top:var(--lm-topbar-h,48px);right:0;bottom:0;z-index:150;width:min(420px,100vw);background:#080809;border-left:1px solid #242428;box-shadow:-24px 0 60px rgba(0,0,0,.78);padding:20px 18px 40px;overflow-y:auto;color:#f5f5f5;}
 .ssl-drawer h2{margin:0;font-size:19px;letter-spacing:-.02em;color:#f5f5f5;overflow-wrap:anywhere;}
 .ssl-drawer-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #202024;}
 .ssl-node-label{font-size:10.5px;fill:#d4d4d8;pointer-events:none;user-select:none;paint-order:stroke;stroke:#000000;stroke-width:3px;stroke-linejoin:round;}
 .ssl-node-label-selected{fill:#ffffff;font-weight:700;}
 .ssl-edge{stroke-linecap:round;vector-effect:non-scaling-stroke;}
 .ssl-legend-dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px;}
+.ssl-legend-line{width:16px;border-top:1px solid #a4a4aa;display:inline-block;margin:0 5px 3px 0;}
 @media(max-width:640px){.ssl-drawer{width:100vw;border-left:0;}}
 `;
 
@@ -46,13 +47,7 @@ const status_of = (node: AtlasNode): 'weak' | 'learning' | 'mastered' | 'unasses
   return 'mastered';
 };
 
-const status_color = (node: AtlasNode): string => {
-  const status = status_of(node);
-  if (status === 'weak') return '#ff8f9c';
-  if (status === 'learning') return '#f0c77a';
-  if (status === 'mastered') return '#7fe0b0';
-  return '#66719f';
-};
+const status_ink = { weak: '#777', learning: '#aaa', mastered: '#e6e6e6', unassessed: '#4e4e52' };
 
 const status_label: Record<string, string> = { weak: 'Needs work', learning: 'Developing', mastered: 'Mastered', unassessed: 'Unassessed' };
 
@@ -220,7 +215,6 @@ export default function ConceptAtlasPage() {
       kicker="New Studio Suite · Knowledge Graph"
       title="Concept Atlas"
       subtitle="Your evolving cross-subject knowledge graph: concepts extracted from notebook sources, learning history, courses, assignments, code and math activity — with prerequisites, mastery states, provenance and jump-to-practice links."
-      accent="violet"
       actions={<><Btn onClick={() => setShowLabels(value => !value)}>{showLabels ? 'Labels on' : 'Labels off'}</Btn><Btn variant="primary" onClick={() => void load_atlas('rebuild')} disabled={rebuilding}>{rebuilding ? 'Rebuilding…' : 'Rebuild atlas'}</Btn></>}
     >
       <style>{DRAWER_CSS}</style>
@@ -293,19 +287,13 @@ export default function ConceptAtlasPage() {
           ) : (
             <div className="ssl-scroll-x">
               <svg className="ssl-svg" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Concept Atlas graph" style={{ minWidth: 620 }}>
-                <defs>
-                  <radialGradient id="atlas-bg" cx="50%" cy="40%" r="75%">
-                    <stop offset="0%" stopColor="#0e131f" />
-                    <stop offset="100%" stopColor="#050508" />
-                  </radialGradient>
-                </defs>
-                <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="url(#atlas-bg)" />
+                <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="#080809" />
                 {visibleEdges.map((edge, index) => {
                   const a = positions.get(edge.from), b = positions.get(edge.to);
                   if (!a || !b) return null;
                   const active = highlightIds ? (highlightIds.has(edge.from) && highlightIds.has(edge.to) && (hoveredId === edge.from || hoveredId === edge.to || selectedId === edge.from || selectedId === edge.to)) : false;
                   const dimmed = highlightIds && !active && !(highlightIds.has(edge.from) && highlightIds.has(edge.to));
-                  const stroke = edge.kind === 'prerequisite' ? '#f0c77a' : edge.kind === 'sequence' ? '#8fa0d8' : '#4d587c';
+                  const stroke = active ? '#b5bfff' : '#a4a4aa';
                   const baseOpacity = edge.kind === 'prerequisite' ? 0.55 : edge.kind === 'sequence' ? 0.3 : 0.16;
                   return (
                     <line
@@ -343,8 +331,8 @@ export default function ConceptAtlasPage() {
                       onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(node.id); } }}
                     >
                       <title>{`${node.label} — ${node.subject} — ${status_label[status_of(node)]}${node.assessed ? ` (${pct(node.mastery)})` : ''}`}</title>
-                      {selectedNode && <circle r={radius + 5} fill="none" stroke="#ffffff" strokeOpacity={0.55} strokeWidth={1.5} />}
-                      <circle r={radius} fill={status_color(node)} stroke="#050508" strokeWidth={2} />
+                      {selectedNode && <circle r={radius + 5} fill="none" stroke="#b5bfff" strokeWidth={1.5} />}
+                      <circle r={radius} fill={status_ink[status_of(node)]} stroke="#080809" strokeWidth={2} />
                       {node.assessed && <circle r={Math.max(1.6, radius * 0.28)} fill="#050508" opacity={0.55} />}
                       {labelVisible && (
                         <text className={`ssl-node-label${selectedNode ? ' ssl-node-label-selected' : ''}`} y={radius + 13} textAnchor="middle">
@@ -360,14 +348,14 @@ export default function ConceptAtlasPage() {
 
           <div className="ssl-row" style={{ justifyContent: 'space-between' }}>
             <div className="ssl-row" style={{ gap: 14 }}>
-              {([['mastered', '#7fe0b0'], ['learning', '#f0c77a'], ['weak', '#ff8f9c'], ['unassessed', '#66719f']] as const).map(([label, color]) => (
+              {Object.entries(status_ink).map(([label, color]) => (
                 <span key={label} className="ssl-muted" style={{ display: 'inline-flex', alignItems: 'center' }}><i className="ssl-legend-dot" style={{ background: color }} />{status_label[label]}</span>
               ))}
             </div>
             <div className="ssl-row" style={{ gap: 14 }}>
-              <span className="ssl-muted"><i className="ssl-legend-dot" style={{ background: '#f0c77a' }} />prerequisite</span>
-              <span className="ssl-muted"><i className="ssl-legend-dot" style={{ background: '#8fa0d8' }} />sequence</span>
-              <span className="ssl-muted"><i className="ssl-legend-dot" style={{ background: '#4d587c' }} />related</span>
+              <span className="ssl-muted"><i className="ssl-legend-line" />prerequisite</span>
+              <span className="ssl-muted"><i className="ssl-legend-line" style={{ borderTopStyle: 'dashed' }} />sequence</span>
+              <span className="ssl-muted"><i className="ssl-legend-line" style={{ borderTopStyle: 'dotted' }} />related</span>
             </div>
           </div>
         </div>

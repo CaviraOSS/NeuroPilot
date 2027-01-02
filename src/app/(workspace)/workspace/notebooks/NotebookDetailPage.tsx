@@ -7,7 +7,7 @@ import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import SavedArtifactsPanel from '../../_components/SavedArtifactsPanel';
 import { StatusPill } from '../chat/_orbui/components/status-pill';
-import { ThinkingSphere } from '../chat/_orbui/components/thinking-sphere';
+import { Loader } from '../_studio/loader';
 import '../chat/orbui.css';
 import './notebooks.css';
 import {
@@ -831,7 +831,7 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
       <div className="nb-shell" data-notebook-detail={notebookId}>
         {loading ? (
           <div className="nb-state pagelm-orbui" role="status">
-            <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading notebook" active />
+            <StatusPill size="sm" icon={<Loader variant="dots" size={16} />} label="Loading notebook" active />
           </div>
         ) : !notebook ? (
           <div className="evidence-state evidence-unavailable" role="alert">
@@ -915,7 +915,7 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
                 )}
                 {chatsLoading ? (
                   <div className="nb-state pagelm-orbui" role="status">
-                    <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading chats" active />
+                    <StatusPill size="sm" icon={<Loader variant="dots" size={16} />} label="Loading chats" active />
                   </div>
                 ) : chats.length === 0 ? (
                   <div className="artifact-empty">
@@ -1117,7 +1117,7 @@ export default function NotebookDetailPage({ notebookId }: { notebookId: string 
 
                 {sourcesLoading ? (
                   <div className="nb-state pagelm-orbui" role="status">
-                    <StatusPill size="sm" icon={<ThinkingSphere size={24} />} label="Loading sources" active />
+                    <StatusPill size="sm" icon={<Loader variant="dots" size={16} />} label="Loading sources" active />
                   </div>
                 ) : sources.length === 0 ? (
                   <div className="artifact-empty">

@@ -42,6 +42,7 @@ export type AiButtonProps = {
   iconOnly?: boolean;
   shortcut?: string;
   disabled?: boolean;
+  cancellable?: boolean;
   className?: string;
   ariaLabel?: string;
   onError?: (error: unknown) => void;
@@ -81,6 +82,7 @@ export function AiButton({
   iconOnly = false,
   shortcut,
   disabled = false,
+  cancellable = true,
   className = '',
   ariaLabel,
   onError,
@@ -147,10 +149,15 @@ export function AiButton({
       setStepIndex(0);
 
       try {
-        await onClick(event, { signal: ctrl.signal });
+        const result = await onClick(event, { signal: ctrl.signal });
         if (ctrl.signal.aborted || !mountedRef.current) {
           if (mountedRef.current) setPhase('idle');
           onSettled?.('cancelled');
+          return;
+        }
+        if (result === false) {
+          setPhase('error');
+          onSettled?.('error');
           return;
         }
         setPhase('done');
@@ -200,23 +207,25 @@ export function AiButton({
       }
       event.preventDefault();
       if (disabled && !isRunning) return;
-      if (isRunning) cancelRun();
+      if (isRunning) {
+        if (cancellable) cancelRun();
+      }
       else void execute({ preventDefault() {} } as ReactMouseEvent<HTMLButtonElement>);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shortcut, disabled, isRunning, cancelRun, execute]);
+  }, [shortcut, disabled, isRunning, cancellable, cancelRun, execute]);
 
   const handleClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (isRunning) {
-      cancelRun();
+      if (cancellable) cancelRun();
       return;
     }
     if (disabled) return;
     void execute(event);
   };
 
-  const showStop = isRunning && hovering;
+  const showStop = isRunning && cancellable && hovering;
   const labelKey =
     phase === 'running'
       ? `run-${stepIndex % Math.max(1, steps.length)}`
@@ -232,7 +241,7 @@ export function AiButton({
 
   const liveStatus =
     phase === 'running'
-      ? `${activeLoadingText}. Press again to cancel.`
+      ? `${activeLoadingText}${cancellable ? '. Press again to cancel.' : ''}`
       : phase === 'done'
         ? doneLabel
         : phase === 'error'
@@ -249,11 +258,11 @@ export function AiButton({
         onClick={handleClick}
         onPointerEnter={() => setHovering(true)}
         onPointerLeave={() => setHovering(false)}
-        disabled={disabled && !isRunning}
+        disabled={isRunning ? !cancellable : disabled}
         aria-label={
           ariaLabel ??
           (isRunning
-            ? `${activeLoadingText} — click to stop`
+            ? `${activeLoadingText}${cancellable ? ' — click to stop' : ''}`
             : iconOnly
               ? typeof children === 'string'
                 ? children

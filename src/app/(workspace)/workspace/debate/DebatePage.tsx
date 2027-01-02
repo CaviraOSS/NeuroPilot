@@ -6,8 +6,7 @@ import { Icon } from '../../_components/Icon';
 import ToolPage from '../../_components/ToolPage';
 import { createToolState, jsonRequest, toolRequest, ToolRequestError, useTopicPrefill, type ToolNavigation } from '../report/studio-artifacts';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { Field, Notice, Panel, Toolbar } from '@/components/pagelm/page-kit';
-import { GenStatus } from '../_studio/gen-status';
+import { Field, Notice, Panel, Split, Toolbar } from '@/components/pagelm/page-kit';
 
 type Summary = Pick<debate, 'id' | 'topic' | 'position'>;
 type DebateList = { debates: Summary[]; next: string | null };
@@ -82,12 +81,13 @@ function submitRound(id: string, operation: Round, argument: string) {
 }
 
 async function run(operation: () => Promise<void>, fallback: string) {
-  if (state.get().busy) return;
+  if (state.get().busy) return false;
   state.update({ busy: true, error: '' });
   try {
     await operation();
   } catch (error) {
     state.update({ error: error instanceof Error && !(error instanceof SyntaxError) ? error.message : fallback });
+    return false;
   } finally {
     state.update({ busy: false });
   }
@@ -161,9 +161,9 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
   function start() {
     const { topic, position } = state.get();
     const motion = topic.trim();
-    if (!ready || !motion) return;
+    if (!ready || !motion) return false;
     const fallback = 'Could not start debate.';
-    void run(async () => {
+    return run(async () => {
       let id: string;
       try {
         ({ debateId: id } = await toolRequest<{ debateId: string }>('/debate/start', fallback, jsonRequest({ topic: motion, position })));
@@ -180,8 +180,8 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
   function round(operation: Round) {
     const { current, argument } = state.get();
     const sent = argument.trim();
-    if (!ready || !current || (operation === 'argue' && !sent)) return;
-    void run(async () => {
+    if (!ready || !current || (operation === 'argue' && !sent)) return false;
+    return run(async () => {
       try {
         await submitRound(current.id, operation, sent);
         state.update({ current: await loadDebate(current.id), ...(operation === 'argue' ? { argument: '' } : {}) });
@@ -210,10 +210,11 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
       title="Debate"
       description="Stress-test a position, exchange rebuttals, and review argument strength"
     >
-      <Panel>
+      <Split className="pl-split--workbench">
+      <Panel title="Debate motion">
         <form id="liveDebateStart" className="dbt-start" onSubmit={event => { event.preventDefault(); start(); }}>
           <div className="dbt-form-grid">
-            <Field label="Motion">
+            <Field label="Topic">
               <input
                 name="topic"
                 maxLength={4000}
@@ -236,7 +237,8 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
             <span className="pl-hint">PageLM takes the opposing stance and probes weak premises.</span>
             <AiButton
               variant="solid"
-              loadingLabel={['Opening motion', 'Framing counter']}
+              cancellable={false}
+              loadingLabel="Opening debate"
               doneLabel="Debate opened"
               disabled={disabled || !topic.trim()}
               onClick={() => start()}
@@ -246,17 +248,17 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
           </Toolbar>
         </form>
         {error && <Notice tone="error">{error}</Notice>}
-        {busy && <GenStatus label="Generating debate" />}
         {!busy && loading && <p className="pl-hint" role="status">Loading debates…</p>}
       </Panel>
 
+      <div className="pl-workbench-stack">
       {current ? (
         <Discussion current={current} />
       ) : (
         <Panel>
           <div className="dbt-empty">
-            <strong>No active debate</strong>
-            <span>Propose a motion above and choose For or Against, or reopen a recent debate below.</span>
+            <strong>Debate floor</strong>
+            <span>Start a motion or reopen a recent debate to see the exchange here.</span>
           </div>
         </Panel>
       )}
@@ -281,7 +283,8 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
               </button>
               <AiButton
                 variant="solid"
-                loadingLabel={['Evaluating claim', 'Writing rebuttal']}
+                cancellable={false}
+                loadingLabel="Writing rebuttal"
                 doneLabel="Sent"
                 disabled={disabled || !argument.trim()}
                 onClick={() => round('argue')}
@@ -295,11 +298,13 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
 
       {current && !active && !current.analysis && !!current.messages.length && (
         <Toolbar>
-          <AiButton variant="solid" loadingLabel={['Reviewing transcript']} doneLabel="Reviewed" disabled={disabled} onClick={() => round('analyze')}>
+          <AiButton variant="solid" cancellable={false} loadingLabel="Reviewing transcript" doneLabel="Reviewed" disabled={disabled} onClick={() => round('analyze')}>
             Review debate
           </AiButton>
         </Toolbar>
       )}
+      </div>
+      </Split>
 
       {listError && (
         <Toolbar>
@@ -352,10 +357,10 @@ export default function DebatePage({ ready, navigate }: ToolNavigation) {
 
       <style>{`
         .dbt-start, .dbt-argue { display: grid; gap: 12px; }
-        .dbt-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+        .dbt-form-grid { display: grid; gap: 12px; }
         .dbt-stance { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: #050506; border: 1px solid #252525; }
         .dbt-stance button { appearance: none; border: 0; background: transparent; color: #858585; font: inherit; font-size: 12.5px; font-weight: 500; padding: 6px 14px; border-radius: 7px; cursor: pointer; }
-        .dbt-stance button[aria-pressed='true'] { background: var(--pl-accent); color: #060606; font-weight: 650; }
+        .dbt-stance button[aria-pressed='true'] { background: #1c1d24; color: #e0e5ff; font-weight: 650; }
         .dbt-empty { display: grid; gap: 4px; font-size: 12.5px; color: #858585; line-height: 1.55; }
         .dbt-empty strong { color: #f5f5f5; font-size: 14px; font-weight: 600; }
         .dbt-thread { display: grid; gap: 10px; }

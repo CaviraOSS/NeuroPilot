@@ -6,7 +6,8 @@ import {
   Badge, Btn, Card, ErrorNote, Field, InfoNote, Modal, ScopePicker, StudioShell, apiFetch, formatDate, jsonBody, pct, useSearchParam, useStudioScope,
 } from '../math-lab/studio-kit';
 import { AiButton } from '@/components/pagelm/ai-button';
-import { GenStatus } from '../_studio/gen-status';
+import { AttachmentField } from '@/components/pagelm/attachment-field';
+import { StepPlayer } from '@/components/pagelm/step-player';
 
 type CriterionInput = { id?: string; label: string; concept: string; maxPoints: number; description: string; expectedPoints: string };
 
@@ -122,10 +123,10 @@ export default function AnswerEvaluatorPage() {
       description: criterion.description.trim() || undefined,
       expectedPoints: criterion.expectedPoints.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 20),
     }));
-    if (clean.some(criterion => !criterion.label)) { setError('Every rubric criterion needs a label.'); return; }
-    if (clean.some(criterion => !Number.isFinite(criterion.maxPoints) || criterion.maxPoints <= 0)) { setError('Every criterion needs a positive mark allocation.'); return; }
-    if (mode === 'text' && !answerText.trim()) { setError('Paste or type the learner answer first.'); return; }
-    if (mode === 'file' && !file) { setError('Choose an answer sheet image, PDF or text file.'); return; }
+    if (clean.some(criterion => !criterion.label)) { setError('Every rubric criterion needs a label.'); return false; }
+    if (clean.some(criterion => !Number.isFinite(criterion.maxPoints) || criterion.maxPoints <= 0)) { setError('Every criterion needs a positive mark allocation.'); return false; }
+    if (mode === 'text' && !answerText.trim()) { setError('Paste or type the learner answer first.'); return false; }
+    if (mode === 'file' && !file) { setError('Choose an answer sheet image, PDF or text file.'); return false; }
     setBusy(true);
     try {
       let data: { evaluation: Evaluation };
@@ -154,6 +155,7 @@ export default function AnswerEvaluatorPage() {
       await load_overview();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Evaluation failed');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -187,7 +189,6 @@ export default function AnswerEvaluatorPage() {
       kicker="New Studio Suite · Evaluation Labs"
       title="Answer Evaluator"
       subtitle="Upload handwritten, scanned or typed answer sheets, extract the text through OCR/PDF/text pipelines, grade criterion-by-criterion against an explicit marking rubric, and log weak concepts to your mastery profile."
-      accent="emerald"
       actions={<Btn onClick={() => setRubricOpen(true)}>Edit rubric ({rubric.length} criteria · {totalMax} marks)</Btn>}
     >
       <div className="ssl-grid ssl-grid-main">
@@ -208,7 +209,7 @@ export default function AnswerEvaluatorPage() {
                 </Field>
               ) : (
                 <Field label="Answer sheet file" hint="PNG, JPEG, WEBP, TIFF, PDF, TXT or MD up to 1 MB. OCR availability is reported by the server.">
-                  <input className="ssl-input" type="file" accept="image/*,application/pdf,text/plain,text/markdown,.txt,.md" disabled={busy} onChange={event => setFile(event.target.files?.[0] ?? null)} />
+                  <AttachmentField filename={file?.name} hint="Image, PDF, or text" accept="image/*,application/pdf,text/plain,text/markdown,.txt,.md" disabled={busy} onChange={event => setFile(event.target.files?.[0] ?? null)} />
                 </Field>
               )}
               <div className="ssl-row" style={{ justifyContent: 'space-between' }}>
@@ -216,8 +217,7 @@ export default function AnswerEvaluatorPage() {
                   <input type="checkbox" checked={useAi} disabled={busy} onChange={event => setUseAi(event.target.checked)} />
                   Use AI examiner when configured {overview && !overview.capabilities.aiGrading ? '(not configured — deterministic rubric matching will run)' : '(falls back to deterministic matching)'}
                 </label>
-                <AiButton variant="solid" loadingLabel={['Checking rubric', 'Grading answer']} doneLabel="Graded" disabled={busy} onClick={() => evaluate()}>Grade answer</AiButton>
-                {busy && <GenStatus label="Grading answer" />}
+                <AiButton variant="solid" cancellable={false} loadingLabel="Grading answer" doneLabel="Graded" disabled={busy} onClick={() => evaluate()}>Grade answer</AiButton>
               </div>
               <ErrorNote message={error} />
               {overview && (
@@ -314,33 +314,37 @@ export default function AnswerEvaluatorPage() {
               </Card>
 
               <Card title="Criterion-by-criterion feedback">
-                <ul className="ssl-list">
-                  {evaluation.rubric.map(criterion => {
+                <StepPlayer
+                  key={evaluation.id}
+                  label="Graded criteria"
+                  steps={evaluation.rubric.map(criterion => {
                     const fraction = criterion.maxPoints > 0 ? criterion.awarded / criterion.maxPoints : 0;
-                    return (
-                      <li key={criterion.id} className="ssl-list-item">
-                        <div className="ssl-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-                          <div>
-                            <strong style={{ fontSize: 13, color: '#f3f3f9' }}>{criterion.label}</strong>
-                            <div className="ssl-muted">{criterion.concept}</div>
-                          </div>
+                    return {
+                      title: criterion.label,
+                      meta: (
+                        <>
                           <Badge tone={fraction >= 0.85 ? 'good' : fraction > 0 ? 'warn' : 'bad'}>{criterion.awarded}/{criterion.maxPoints} marks</Badge>
+                          <span className="ssl-muted">{criterion.concept}</span>
+                        </>
+                      ),
+                      detail: (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div className="ssl-progress"><span style={{ width: `${Math.round(fraction * 100)}%` }} /></div>
+                          <p style={{ margin: 0, fontSize: 12.5, color: '#d6d6e2', lineHeight: 1.55 }}>{criterion.feedback}</p>
+                          {criterion.evidence && (
+                            <details>
+                              <summary className="ssl-hint" style={{ cursor: 'pointer' }}>Evidence from answer</summary>
+                              <p className="ssl-muted" style={{ marginTop: 6, padding: '8px 10px', background: '#07070a', borderRadius: 8, border: '1px solid #1a1a22' }}>&ldquo;{criterion.evidence}&rdquo;</p>
+                            </details>
+                          )}
+                          {criterion.strengths.length > 0 && <div className="ssl-muted"><strong style={{ color: '#95e8ba' }}>Strength:</strong> {criterion.strengths.join(' ')}</div>}
+                          {criterion.gaps.length > 0 && <div className="ssl-muted"><strong style={{ color: '#f1d08d' }}>Gap:</strong> {criterion.gaps.join(' ')}</div>}
+                          {criterion.misconceptions.length > 0 && <div className="ssl-muted"><strong style={{ color: '#ffabb4' }}>Misconception:</strong> {criterion.misconceptions.join(' ')}</div>}
                         </div>
-                        <div className="ssl-progress" style={{ marginBottom: 8 }}><span style={{ width: `${Math.round(fraction * 100)}%` }} /></div>
-                        <p style={{ margin: '0 0 8px', fontSize: 12.5, color: '#d6d6e2', lineHeight: 1.55 }}>{criterion.feedback}</p>
-                        {criterion.evidence && (
-                          <details>
-                            <summary className="ssl-hint" style={{ cursor: 'pointer' }}>Evidence from answer</summary>
-                            <p className="ssl-muted" style={{ marginTop: 6, padding: '8px 10px', background: '#07070a', borderRadius: 8, border: '1px solid #1a1a22' }}>&ldquo;{criterion.evidence}&rdquo;</p>
-                          </details>
-                        )}
-                        {criterion.strengths.length > 0 && <div className="ssl-muted" style={{ marginTop: 6 }}><strong style={{ color: '#95e8ba' }}>Strength:</strong> {criterion.strengths.join(' ')}</div>}
-                        {criterion.gaps.length > 0 && <div className="ssl-muted" style={{ marginTop: 4 }}><strong style={{ color: '#f1d08d' }}>Gap:</strong> {criterion.gaps.join(' ')}</div>}
-                        {criterion.misconceptions.length > 0 && <div className="ssl-muted" style={{ marginTop: 4 }}><strong style={{ color: '#ffabb4' }}>Misconception:</strong> {criterion.misconceptions.join(' ')}</div>}
-                      </li>
-                    );
+                      ),
+                    };
                   })}
-                </ul>
+                />
               </Card>
 
               {(evaluation.strengths.length > 0 || evaluation.gaps.length > 0 || evaluation.misconceptions.length > 0) && (

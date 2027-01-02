@@ -1,0 +1,29 @@
+.pg-es {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  color: #b5b5b5;
+  font-size: 12px;
+}
+
+.pg-es dd {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.pg-es strong { color: #f5f5f5; text-transform: capitalize; }
+.pg-es small { font-size: inherit; }
+.pg-es__rail { display: flex; gap: 5px; }
+.pg-es__rail > span {
+  flex: 1;
+  text-align: center;
+  padding: 5px 2px;
+  border-top: 3px solid #363636;
+  text-transform: capitalize;
+}
+.pg-es__rail > [data-active] {
+  border-color: #b5bfff;
+  color: #e0e5ff;
+}
